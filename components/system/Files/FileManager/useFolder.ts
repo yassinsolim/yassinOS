@@ -792,8 +792,9 @@ const useFolder = (
     }),
     [addFile, directory, newPath, pasteToFolder, sortByOrder]
   );
-  const updatingFiles = useRef(false);
-  const updatingDirectory = useRef("");
+  // Signal of the in-flight refresh. An aborted one (new directory, or a
+  // StrictMode effect replay) must not block the next refresh.
+  const updatingSignalRef = useRef<AbortSignal>(undefined);
 
   useEffect(() => {
     if (directory !== currentDirectory) {
@@ -835,21 +836,21 @@ const useFolder = (
             );
           }
         }
-      } else if (
-        !updatingFiles.current ||
-        updatingDirectory.current !== directory
-      ) {
-        updatingFiles.current = true;
-        updatingDirectory.current = directory;
-        updateFiles()
-          .catch(() => {
-            // Ignore failure to refresh folder contents
-          })
-          .finally(() => {
-            if (updatingDirectory.current === directory) {
-              updatingFiles.current = false;
-            }
-          });
+      } else {
+        const { signal } = updateFilesAbortControllerRef.current;
+
+        if (updatingSignalRef.current !== signal) {
+          updatingSignalRef.current = signal;
+          updateFiles()
+            .catch(() => {
+              // Ignore failure to refresh folder contents
+            })
+            .finally(() => {
+              if (updatingSignalRef.current === signal) {
+                updatingSignalRef.current = undefined;
+              }
+            });
+        }
       }
     }
   }, [

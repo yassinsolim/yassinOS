@@ -126,7 +126,10 @@ const useFileKeyboardShortcuts = (
               break;
             case "c":
               haltEvent(event);
-              copyEntries(focusedEntries.map((entry) => join(url, entry)));
+              // Nothing selected keeps the current clipboard
+              if (focusedEntries.length > 0) {
+                copyEntries(focusedEntries.map((entry) => join(url, entry)));
+              }
               break;
             case "d":
               onDelete();
@@ -137,7 +140,9 @@ const useFileKeyboardShortcuts = (
               break;
             case "x":
               haltEvent(event);
-              moveEntries(focusedEntries.map((entry) => join(url, entry)));
+              if (focusedEntries.length > 0) {
+                moveEntries(focusedEntries.map((entry) => join(url, entry)));
+              }
               break;
             case "v":
               event.stopPropagation();
