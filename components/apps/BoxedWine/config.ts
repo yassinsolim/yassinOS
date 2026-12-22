@@ -11,5 +11,5 @@ const configParams = {
 
 export const getConfig = (dynamicConfig: Record<string, string>): string =>
   [...Object.entries(configParams), ...Object.entries(dynamicConfig)]
-    .map(([key, value]) => `${key}=${value}`)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join("&");

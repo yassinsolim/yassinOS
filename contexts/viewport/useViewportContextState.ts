@@ -8,6 +8,12 @@ import {
 import { isFirefox, isSafari } from "utils/functions";
 
 const FULLSCREEN_LOCKED_KEYS = ["MetaLeft", "MetaRight", "Escape"];
+// Browsers that need the prefixed API also only dispatch the prefixed event
+const FULLSCREEN_CHANGE_EVENTS = [
+  "fullscreenchange",
+  "mozfullscreenchange",
+  "webkitfullscreenchange",
+];
 
 const enterFullscreen = async (
   element: FullscreenElement,
@@ -93,17 +99,22 @@ const useViewportContextState = (): ViewportContextState => {
         mozFullScreenElement ||
         webkitFullscreenElement;
 
-      toggleKeyboardLock(currentFullscreenElement).then(() =>
-        setFullscreenElement(currentFullscreenElement)
-      );
+      // Locking keys can wait on a permission prompt, so don't hold back the
+      // state for it or a late lock can overwrite a newer full screen change
+      setFullscreenElement(currentFullscreenElement);
+      toggleKeyboardLock(currentFullscreenElement);
     };
 
-    document.addEventListener("fullscreenchange", onFullscreenChange, {
-      passive: true,
-    });
+    FULLSCREEN_CHANGE_EVENTS.forEach((eventName) =>
+      document.addEventListener(eventName, onFullscreenChange, {
+        passive: true,
+      })
+    );
 
     return () =>
-      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      FULLSCREEN_CHANGE_EVENTS.forEach((eventName) =>
+        document.removeEventListener(eventName, onFullscreenChange)
+      );
   }, []);
 
   return { fullscreenElement, toggleFullscreen };

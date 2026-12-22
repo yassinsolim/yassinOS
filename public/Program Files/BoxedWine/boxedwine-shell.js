@@ -1296,6 +1296,10 @@ function getParameter(inputKey) {
       }
     }
   }
+  if (replacementParameters.length > 0) {
+    // getConfig encodes the values, as file names can contain "&", "=" & "#"
+    return decodeURIComponent(retVal);
+  }
   var hashIndex = retVal.lastIndexOf("#");
   if (hashIndex > 0) {
     retVal = retVal.substring(0, hashIndex);
