@@ -49,7 +49,8 @@ const ScreenSaver: FC<ComponentProcessProps> = ({ id }) => {
   }, [close, id]);
 
   useEffect(() => {
-    if (url && !srcDoc[url]) loadScreenSaver();
+    // An empty screen saver is still loaded, so check for the key, not the text
+    if (url && !(url in srcDoc)) loadScreenSaver();
   }, [loadScreenSaver, srcDoc, url]);
 
   return (

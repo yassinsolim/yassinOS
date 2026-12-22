@@ -2,6 +2,8 @@
 
 const CAPTURE = { capture: true, passive: true };
 const PASSIVE = { capture: false, passive: true };
+// Ref callbacks can run again for the same element on every render
+const spotlitElements = new WeakSet<HTMLElement>();
 
 export const spotlightEffect = (
   element: HTMLElement | null,
@@ -9,7 +11,9 @@ export const spotlightEffect = (
   border = 1,
   highlightHovered = false
 ): void => {
-  if (!element) return;
+  if (!element || spotlitElements.has(element)) return;
+
+  spotlitElements.add(element);
 
   requestAnimationFrame(() => {
     const removeStyle = (): void => {
@@ -30,6 +34,7 @@ export const spotlightEffect = (
         } else {
           document.removeEventListener("mousemove", mouseMove, CAPTURE);
           document.removeEventListener("mouseleave", removeStyle, CAPTURE);
+          spotlitElements.delete(element);
         }
       };
 

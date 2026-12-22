@@ -1,5 +1,5 @@
 import { basename, extname } from "path";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type RufflePlayer } from "components/apps/Ruffle/types";
 import { type ContainerHookProps } from "components/system/Apps/AppContainer";
 import useTitle from "components/system/Window/useTitle";
@@ -21,23 +21,12 @@ const useRuffle = ({
   const [player, setPlayer] = useState<RufflePlayer>();
   const { appendFileToTitle } = useTitle(id);
   const { readFile } = useFileSystem();
-  const loadFlash = useCallback(async () => {
-    containerRef.current?.classList.remove("drop");
-
-    try {
-      await player?.load({ data: await readFile(url) });
-    } catch {
-      // Ruffle handles error reporting
-    } finally {
-      setLoading(false);
-    }
-
-    appendFileToTitle(basename(url, extname(url)));
-  }, [appendFileToTitle, containerRef, player, readFile, setLoading, url]);
 
   useEffect(() => {
+    let isUnmounted = false;
+
     loadFiles(libs).then(() => {
-      if (window.RufflePlayer) {
+      if (window.RufflePlayer && !isUnmounted) {
         window.RufflePlayer.config = {
           allowScriptAccess: false,
           autoplay: "on",
@@ -50,14 +39,13 @@ const useRuffle = ({
         };
 
         setPlayer(window.RufflePlayer.newest().createPlayer());
-
-        if (!url) {
-          containerRef.current?.classList.add("drop");
-          setLoading(false);
-        }
       }
     });
-  }, [containerRef, libs, setLoading, url]);
+
+    return () => {
+      isUnmounted = true;
+    };
+  }, [libs]);
 
   useEffect(() => {
     if (containerRef.current && player) {
@@ -80,8 +68,37 @@ const useRuffle = ({
   }, [argument, containerRef, id, linkElement, player]);
 
   useEffect(() => {
-    if (containerRef.current && player && url) loadFlash();
-  }, [containerRef, loadFlash, player, url]);
+    let isStale = false;
+    const loadFlash = async (): Promise<void> => {
+      containerRef.current?.classList.remove("drop");
+
+      try {
+        const data = await readFile(url);
+
+        if (!isStale) await player?.load({ data });
+      } finally {
+        if (!isStale) {
+          setLoading(false);
+          appendFileToTitle(basename(url, extname(url)));
+        }
+      }
+    };
+
+    if (containerRef.current && player) {
+      if (url) {
+        loadFlash().catch(() => {
+          // Ruffle handles error reporting
+        });
+      } else {
+        containerRef.current.classList.add("drop");
+        setLoading(false);
+      }
+    }
+
+    return () => {
+      isStale = true;
+    };
+  }, [appendFileToTitle, containerRef, player, readFile, setLoading, url]);
 };
 
 export default useRuffle;
