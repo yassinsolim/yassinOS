@@ -413,19 +413,23 @@ const useVideoPlayer = ({
           const extension = getExtension(source.url);
 
           if (extension === ".mp3" || AUDIO_FILE_EXTENSIONS.has(extension)) {
-            getCoverArt(source.url, buffer, signal).then((coverPicture) => {
-              if (coverPicture && !signal.aborted) {
-                const coverUrl = bufferToUrl(coverPicture);
+            getCoverArt(source.url, buffer, signal)
+              .then((coverPicture) => {
+                if (coverPicture && !signal.aborted) {
+                  const coverUrl = bufferToUrl(coverPicture);
 
-                signal.addEventListener(
-                  "abort",
-                  () => cleanUpBufferUrl(coverUrl),
-                  { once: true }
-                );
-                player.poster(coverUrl);
-                argument(id, "peekImage", coverUrl);
-              }
-            });
+                  signal.addEventListener(
+                    "abort",
+                    () => cleanUpBufferUrl(coverUrl),
+                    { once: true }
+                  );
+                  player.poster(coverUrl);
+                  argument(id, "peekImage", coverUrl);
+                }
+              })
+              .catch(() => {
+                // Ignore failure to read cover art
+              });
           }
         }
       } catch {

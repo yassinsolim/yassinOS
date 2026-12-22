@@ -1,0 +1,21 @@
+import { chromium } from "@playwright/test";
+import { spawn } from "node:child_process";
+const s = spawn("npx serve out -l 3377", {shell:true, stdio:"ignore"});
+await new Promise(r=>setTimeout(r,4000));
+const b = await chromium.launch({ executablePath: "C:/Users/solim/AppData/Local/ms-playwright/chromium-1228/chrome-win64/chrome.exe", args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"] });
+const apps = [["VideoPlayer","/Users/Public/Waybionic/prototype1.mp4",6000]];
+await Promise.all(apps.map(async ([app,url,wait])=>{
+  const c = await b.newContext({viewport:{width:1280,height:800}}); const p = await c.newPage(); const log=[];
+  await p.addInitScript(()=>{ window.__u=new Map(); const c=URL.createObjectURL.bind(URL), r=URL.revokeObjectURL.bind(URL); URL.createObjectURL=o=>{const u=c(o); window.__u.set(u,o.type||o.constructor.name); return u}; URL.revokeObjectURL=u=>{window.__u.delete(u); r(u)}; });
+  p.on("console", m=>m.type()==="error"&&log.push("C "+m.text().slice(0,200))); p.on("pageerror", e=>log.push("PE "+(e.stack||e).toString().slice(0,300)));
+  await p.goto(`http://localhost:3377/?app=${app}${url?"&url="+encodeURIComponent(url):""}`);
+  await p.waitForTimeout(wait);
+  await p.screenshot({path:`tmp-pw-results/smoke-${app}.png`});
+  const titles = await p.locator("section header").allTextContents();
+  const media = await p.evaluate(()=>[...document.querySelectorAll("video")].map(v=>[v.currentTime,v.readyState,v.videoWidth]));
+  const n=log.length;
+  await p.locator("section header").getByLabel("Close").first().click({timeout:3000}).catch(e=>log.push("close "+e.message.slice(0,100)));
+  await p.waitForTimeout(3000);
+  console.log(JSON.stringify({app,titles,media,open:log.slice(0,n),afterClose:log.slice(n),urls:await p.evaluate(()=>[...window.__u.values()]),left:await p.locator("section header").count()}));
+}));
+await b.close(); spawn("taskkill",["/pid",String(s.pid),"/t","/f"]);

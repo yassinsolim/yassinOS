@@ -1,0 +1,49 @@
+yarn run v1.22.22
+$ yarn build:prebuild && next build
+$ node scripts/robots.js && node scripts/rssBuilder.js && node scripts/searchIndex.js && node scripts/preloadIcons.js && node scripts/cacheShortcuts.js && yarn build:fs:public
+$ node scripts/fs2json.js --exclude .index,embed,private,serve.json --out public/.index/fs.9p.json ./public
+Creating file tree ...
+Creating json ...
+ ⚠ Specified "headers" will not automatically work with "output: export". See more info here: https://nextjs.org/docs/messages/export-no-custom-routes
+   ▲ Next.js 15.5.26
+
+   Linting and checking validity of types ...
+   Creating an optimized production build ...
+ ⚠ Compiled with warnings in 2.3s
+
+Circular dependency between chunks with runtime (Wallpaper (Vanta Waves), webpack)
+This prevents using hashes of each other and should be avoided.
+
+Circular dependency between chunks with runtime (Wallpaper (Vanta Waves), webpack-runtime)
+This prevents using hashes of each other and should be avoided.
+
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4) 
+   Generating static pages (2/4) 
+   Generating static pages (3/4) 
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+ ⚠ rewrites, redirects, and headers are not applied when exporting your application, detected (headers). See more info here: https://nextjs.org/docs/messages/export-no-custom-routes
+   Exporting (0/4) ...
+   Exporting (1/4) 
+   Exporting (2/4) 
+   Exporting (3/4) 
+ ✓ Exporting (4/4)
+
+Route (pages)                                 Size  First Load JS
+┌ ○ / (590 ms)                             33.8 kB         266 kB
+├   /_app                                      0 B         232 kB
+├ ○ /404 (589 ms)                          2.82 kB         235 kB
+└ ○ /next (591 ms)                         14.9 kB         247 kB
+    └ css/2fc1e8e179e1d844.css             1.19 kB
++ First Load JS shared by all               232 kB
+  ├ chunks/framework-858aefc39d23fc2c.js   59.7 kB
+  ├ chunks/main-a89d5fa4aed652b7.js          35 kB
+  ├ chunks/pages/_app-0a57b6acf29bf8d1.js   133 kB
+  └ other shared chunks (total)            4.08 kB
+
+○  (Static)  prerendered as static content
+
+Done in 25.56s.
