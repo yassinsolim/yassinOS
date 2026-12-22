@@ -1,4 +1,3 @@
-import { basename } from "path";
 import {
   HIGH_PRIORITY_REQUEST,
   MILLISECONDS_IN_SECOND,
@@ -83,7 +82,7 @@ export const getIpfsFileName = async (
   ipfsData: Buffer
 ): Promise<string> => {
   const { hostname, pathname, searchParams } = new URL(ipfsUrl);
-  const fileName = basename(searchParams.get("filename") || "");
+  const fileName = searchParams.get("filename")?.split("/").pop();
 
   if (fileName && fileName !== "." && fileName !== "..") return fileName;
 

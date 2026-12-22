@@ -1,4 +1,4 @@
-import { basename, join } from "path";
+import { join } from "path";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { parseCommand } from "components/apps/Terminal/functions";
 import useCloseOnEscape from "components/system/Dialogs/useCloseOnEscape";
@@ -46,6 +46,16 @@ const utilCommandMap: Record<string, () => void> = {
   sheep: spawnSheep,
 };
 
+const findProcess = (name: string): string | undefined => {
+  const lowerName = name.toLowerCase();
+  const program = (resourceAliasMap[lowerName] || name).toLowerCase();
+
+  return Object.entries(processDirectory).find(
+    ([processName, { dialogProcess }]) =>
+      !dialogProcess && processName.toLowerCase() === program
+  )?.[0];
+};
+
 const Run: FC<ComponentProcessProps> = ({ id }) => {
   const {
     open,
@@ -66,138 +76,106 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
       []
     );
   const closeOnEscape = useCloseOnEscape(id);
-  const openResource = useCallback(
-    async (resource: string): Promise<boolean> => {
-      const addRunHistoryEntry = (): void =>
-        setRunHistory((currentRunHistory) =>
-          currentRunHistory[0] === resource
-            ? currentRunHistory
-            : [resource, ...currentRunHistory]
-        );
-      const [resourcePid, ...resourceUrl] = parseCommand(resource);
-      let resourcePath = resource;
-      const resourceExists = await exists(resourcePath);
+  const downloadIpfsFile = useCallback(
+    async (ipfsUrl: string): Promise<string> => {
+      const ipfsData = await getIpfsResource(ipfsUrl);
+      const fileName = await createPath(
+        await getIpfsFileName(ipfsUrl, ipfsData),
+        DESKTOP_PATH,
+        ipfsData
+      );
 
-      if (!resourceExists) {
-        resourcePath =
-          resourceUrl.length > 0 ? resourceUrl.join(" ") : resourcePid;
-      }
+      updateFolder(DESKTOP_PATH, fileName);
 
-      if (resourcePath.startsWith("nostr:")) {
-        open("Messenger", { url: resourcePath });
-        addRunHistoryEntry();
+      return join(DESKTOP_PATH, fileName);
+    },
+    [createPath, updateFolder]
+  );
+  const openWith = useCallback(
+    (pid: string, url: string): void => {
+      open(pid, { url });
+      if (url) updateRecentFiles(url, pid);
+    },
+    [open, updateRecentFiles]
+  );
+  const openPath = useCallback(
+    async (
+      path: string,
+      browserUrl: string,
+      program?: string
+    ): Promise<boolean> => {
+      if ((await lstat(path)).isDirectory()) {
+        open("FileExplorer", { url: path }, "");
 
         return true;
       }
 
-      const isIpfs = resourcePath.startsWith("ipfs://");
+      if (program) {
+        const pid = findProcess(program);
 
-      if (resourceExists || isIpfs || (await exists(resourcePath))) {
-        if (isIpfs) {
-          const ipfsData = await getIpfsResource(resourcePath);
+        if (pid) openWith(pid, pid === "Browser" ? browserUrl : path);
+        else notFound(program);
 
-          resourcePath = join(
-            DESKTOP_PATH,
-            await createPath(
-              await getIpfsFileName(resourcePath, ipfsData),
-              DESKTOP_PATH,
-              ipfsData
-            )
-          );
-          updateFolder(DESKTOP_PATH, basename(resourcePath));
-        }
+        return Boolean(pid);
+      }
 
-        if ((await lstat(resourcePath)).isDirectory()) {
-          open("FileExplorer", { url: resourcePath }, "");
-          addRunHistoryEntry();
-        } else if (
-          resourcePid &&
-          resourceUrl.length > 0 &&
-          resourcePath !== resource
-        ) {
-          const [pid] =
-            Object.entries(processDirectory)
-              .filter(([, { dialogProcess }]) => !dialogProcess)
-              .find(
-                ([processName]) =>
-                  processName.toLowerCase() === resourcePid.toLowerCase()
-              ) || [];
+      const extension = getExtension(path);
 
-          if (pid) {
-            const openUrl =
-              pid === "Browser" && isIpfs
-                ? resourceUrl.join(" ")
-                : resourcePath;
+      if (extension === SHORTCUT_EXTENSION) {
+        const { pid, url } = getShortcutInfo(await readFile(path));
 
-            open(pid, { url: openUrl });
-            addRunHistoryEntry();
-            if (openUrl) updateRecentFiles(openUrl, pid);
-          } else {
-            notFound(resourcePid);
-
-            return false;
-          }
-        } else {
-          const extension = getExtension(resourcePath);
-
-          if (extension === SHORTCUT_EXTENSION) {
-            const { pid, url } = getShortcutInfo(await readFile(resourcePath));
-
-            if (pid) {
-              open(pid, { url });
-              if (url) updateRecentFiles(url, pid);
-            }
-          } else {
-            const basePid = getProcessByFileExtension(extension) || "OpenWith";
-            const openUrl =
-              basePid === "Browser" && isIpfs ? resource : resourcePath;
-
-            open(basePid, { url: openUrl });
-            if (openUrl && basePid) updateRecentFiles(openUrl, basePid);
-          }
-
-          addRunHistoryEntry();
-        }
+        if (pid) openWith(pid, url);
       } else {
-        const [pid] =
-          Object.entries(processDirectory)
-            .filter(([, { dialogProcess }]) => !dialogProcess)
-            .find(
-              ([processName]) =>
-                processName.toLowerCase() ===
-                (
-                  resourceAliasMap[resourcePid.toLowerCase()] || resourcePid
-                ).toLowerCase()
-            ) || [];
+        const pid = getProcessByFileExtension(extension) || "OpenWith";
 
-        if (pid) {
-          open(
-            pid,
-            resourcePath === resourcePid ? undefined : { url: resourcePath }
-          );
-          addRunHistoryEntry();
-        } else if (utilCommandMap[resource.toLowerCase()]) {
-          utilCommandMap[resource.toLowerCase()]();
-          addRunHistoryEntry();
-        } else {
-          notFound(resource);
-
-          return false;
-        }
+        openWith(pid, pid === "Browser" ? browserUrl : path);
       }
 
       return true;
     },
-    [
-      createPath,
-      exists,
-      lstat,
-      open,
-      readFile,
-      setRunHistory,
-      updateFolder,
-      updateRecentFiles,
-    ]
+    [lstat, open, openWith, readFile]
+  );
+  const openResource = useCallback(
+    async (resource: string): Promise<boolean> => {
+      if (await exists(resource)) return openPath(resource, resource);
+
+      const [program, ...args] = parseCommand(resource);
+      const target = args.length > 0 ? args.join(" ") : program;
+      const targetProgram = args.length > 0 ? program : undefined;
+
+      if (target.startsWith("nostr:")) {
+        open("Messenger", { url: target });
+
+        return true;
+      }
+
+      if (target.startsWith("ipfs://")) {
+        return openPath(await downloadIpfsFile(target), target, targetProgram);
+      }
+
+      if (await exists(target)) return openPath(target, target, targetProgram);
+
+      const pid = findProcess(program);
+
+      if (pid) {
+        open(pid, target === program ? undefined : { url: target });
+
+        return true;
+      }
+
+      const utilCommand = utilCommandMap[resource.toLowerCase()];
+
+      if (utilCommand) {
+        utilCommand();
+
+        return true;
+      }
+
+      notFound(resource);
+
+      return false;
+    },
+    [downloadIpfsFile, exists, open, openPath]
   );
   const runResource = useCallback(
     async (resource?: string) => {
@@ -215,9 +193,16 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
 
       setRunning(false);
 
-      if (opened) closeWithTransition(id);
+      if (opened) {
+        setRunHistory((currentRunHistory) =>
+          currentRunHistory[0] === resource
+            ? currentRunHistory
+            : [resource, ...currentRunHistory]
+        );
+        closeWithTransition(id);
+      }
     },
-    [closeWithTransition, id, openResource]
+    [closeWithTransition, id, openResource, setRunHistory]
   );
 
   useLayoutEffect(() => {

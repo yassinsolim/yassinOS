@@ -17,7 +17,7 @@ jest.mock("contexts/process", () => ({
 }));
 jest.mock("contexts/process/directory", () => ({
   __esModule: true,
-  default: { Messenger: {} },
+  default: { Messenger: {}, MonacoEditor: {} },
 }));
 jest.mock("contexts/session", () => {
   const session = {
@@ -31,8 +31,11 @@ jest.mock("contexts/session", () => {
 });
 jest.mock("contexts/fileSystem", () => {
   const fileSystem = {
-    exists: () => Promise.resolve(false),
-    lstat: () => Promise.reject(new Error("ENOENT")),
+    exists: (path: string) => Promise.resolve(path === "/notes.txt"),
+    lstat: (path: string) =>
+      path === "/notes.txt"
+        ? Promise.resolve({ isDirectory: () => false })
+        : Promise.reject(new Error("ENOENT")),
   };
 
   return { useFileSystem: () => fileSystem };
@@ -104,6 +107,15 @@ describe("run dialog", () => {
 
     expect(mockOpen).toHaveBeenCalledWith("Messenger", { url: "nostr:npub1" });
     expect(mockCloseWithTransition).toHaveBeenCalledWith("Run");
+  });
+
+  test("opens a file with a program's short name", async () => {
+    await run("code /notes.txt");
+
+    expect(mockOpen).toHaveBeenCalledWith("MonacoEditor", {
+      url: "/notes.txt",
+    });
+    expect(window.alert).not.toHaveBeenCalled();
   });
 
   test("lets the keyboard focus leave the input for a button", async () => {

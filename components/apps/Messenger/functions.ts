@@ -116,10 +116,13 @@ export const getKeyFromTags = (tags: string[][] = []): string => {
 const decryptContent = async (
   content: string,
   pubkey: string
-): Promise<string> =>
-  window.nostr?.nip04
+): Promise<string> => {
+  const message = await (window.nostr?.nip04
     ? window.nostr.nip04.decrypt(pubkey, content)
-    : nip04.decrypt(toHexKey(getPrivateKey()), pubkey, content);
+    : nip04.decrypt(toHexKey(getPrivateKey()), pubkey, content));
+
+  return message;
+};
 
 const decryptedMessages = new Map<string, Promise<string>>();
 

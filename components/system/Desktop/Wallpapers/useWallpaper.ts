@@ -463,7 +463,7 @@ const useWallpaper = (
 
     try {
       wallpaper = await getFileWallpaper(
-        currentWallpaperUrl.replace(/\\/g, ""),
+        currentWallpaperUrl.replaceAll("\\", ""),
         isStale
       );
     } catch {
