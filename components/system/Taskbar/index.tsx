@@ -82,7 +82,11 @@ const Taskbar: FC = () => {
         )}
         {searchVisible && <Search key="search" toggleSearch={toggleSearch} />}
       </AnimatePresence>
-      <StyledTaskbar {...useTaskbarContextMenu()} {...FOCUSABLE_ELEMENT}>
+      <StyledTaskbar
+        aria-label="Taskbar"
+        {...useTaskbarContextMenu()}
+        {...FOCUSABLE_ELEMENT}
+      >
         <StartButton
           startMenuVisible={startMenuVisible}
           toggleStartMenu={toggleStartMenu}
