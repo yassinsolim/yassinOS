@@ -8,6 +8,15 @@ const useIFrameFocuser = (): void => {
   const processesRef = useProcessesRef();
 
   useEffect(() => {
+    const focusClickedWindow = ({ target }: MouseEvent): void => {
+      const [focusId = ""] =
+        Object.entries(processesRef.current).find(
+          ([, { componentWindow }]) =>
+            target instanceof HTMLElement && componentWindow?.contains(target)
+        ) || [];
+
+      setForegroundId(focusId);
+    };
     const focusIframeWindow = (): void => {
       if (document.activeElement instanceof HTMLIFrameElement) {
         const [id] =
@@ -17,18 +26,10 @@ const useIFrameFocuser = (): void => {
 
         if (id) {
           setForegroundId(id);
+          // Same function reference, so repeated iframe focus adds it once
           window.addEventListener(
             "click",
-            ({ target }) => {
-              const [focusId = ""] =
-                Object.entries(processesRef.current).find(
-                  ([, { componentWindow }]) =>
-                    target instanceof HTMLElement &&
-                    componentWindow?.contains(target)
-                ) || [];
-
-              setForegroundId(focusId);
-            },
+            focusClickedWindow,
             ONE_TIME_PASSIVE_EVENT
           );
         }
@@ -37,7 +38,10 @@ const useIFrameFocuser = (): void => {
 
     window.addEventListener("blur", focusIframeWindow, { passive: true });
 
-    return () => window.removeEventListener("blur", focusIframeWindow);
+    return () => {
+      window.removeEventListener("blur", focusIframeWindow);
+      window.removeEventListener("click", focusClickedWindow);
+    };
   }, [processesRef, setForegroundId]);
 };
 
