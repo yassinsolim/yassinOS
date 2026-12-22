@@ -12,7 +12,7 @@ const makeTokenSafe = (token: MarkedToken): void => {
     Object.assign(token, { text: text.replace(UNSAFE_TAG_START, "&lt;") });
   } else if (type === "text") {
     // Marked keeps text after an opening <code>, <kbd>, <pre>… unescaped
-    Object.assign(token, { text: text.replace(/</g, "&lt;") });
+    Object.assign(token, { text: text.replaceAll("<", "&lt;") });
   } else if ((type === "link" || type === "image") && !SAFE_URL.test(href)) {
     Object.assign(token, { type: "text" });
   }

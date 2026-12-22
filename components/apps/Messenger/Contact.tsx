@@ -58,9 +58,13 @@ const Contact: FC<ContactProps> = ({
     let canceled = false;
 
     if (content && isVisible) {
-      decryptMessage(id, content, pubkey).then((message) => {
-        if (!canceled) setDecryptedContent(message || "");
-      });
+      decryptMessage(id, content, pubkey)
+        .then((message) => {
+          if (!canceled) setDecryptedContent(message || "");
+        })
+        .catch(() => {
+          // Ignore failure to decrypt the preview
+        });
     }
 
     return () => {
