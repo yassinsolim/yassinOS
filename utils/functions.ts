@@ -56,11 +56,16 @@ export const resizeImage = async (
       .createElement("canvas")
       .transferControlToOffscreen();
 
-    worker.addEventListener("message", ({ data }: { data: Blob }) => {
+    const finish = (result: Blob): void => {
       clearTimeout(timeoutHandle);
-      resolve(data instanceof Blob ? data : blob);
+      resolve(result);
       worker.terminate();
-    });
+    };
+
+    worker.addEventListener("message", ({ data }: { data: Blob }) =>
+      finish(data instanceof Blob ? data : blob)
+    );
+    worker.addEventListener("error", () => finish(blob));
     worker.postMessage({ blob, canvas, maxDimension }, [canvas]);
   });
 

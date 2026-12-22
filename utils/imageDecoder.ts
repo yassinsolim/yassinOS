@@ -1,6 +1,7 @@
 import {
   TIFF_IMAGE_FORMATS,
   HEIF_IMAGE_FORMATS,
+  MILLISECONDS_IN_SECOND,
   ONE_TIME_PASSIVE_EVENT,
 } from "utils/constants";
 import { decodeQoi } from "components/apps/Photos/qoi";
@@ -14,7 +15,7 @@ import {
   imgDataToBuffer,
 } from "utils/functions";
 
-type JxlDecodeResponse = { data: { imgData: ImageData } };
+type JxlDecodeResponse = { imgData: ImageData };
 
 const JIFFIES_IN_SECOND = 60;
 const DEFAULT_JIFFY_RATE = 10;
@@ -37,39 +38,61 @@ const supportsImageType = async (type: string): Promise<boolean> => {
   return typeof img.currentSrc === "string" && img.currentSrc.length > 0;
 };
 
-const decodeJxl = async (image: Buffer): Promise<Buffer> =>
+const DECODE_TIMEOUT_SECONDS = 60;
+
+/** Resolves to undefined if the worker fails, so callers keep the original. */
+const decodeInWorker = async (
+  worker: Worker,
+  message: unknown
+): Promise<Buffer | undefined> => {
+  let timeoutHandle = 0;
+
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      timeoutHandle = window.setTimeout(
+        () => reject(new Error("Image decoding timed out")),
+        DECODE_TIMEOUT_SECONDS * MILLISECONDS_IN_SECOND
+      );
+      worker.addEventListener("error", () =>
+        reject(new Error("Image decoding failed"))
+      );
+      worker.addEventListener(
+        "message",
+        ({ data }: { data: ImageData | JxlDecodeResponse }) => {
+          try {
+            resolve(imgDataToBuffer("imgData" in data ? data.imgData : data));
+          } catch {
+            reject(new Error("Image data is invalid"));
+          }
+        }
+      );
+      worker.postMessage(message);
+    });
+  } catch {
+    return undefined;
+  } finally {
+    window.clearTimeout(timeoutHandle);
+    worker.terminate();
+  }
+};
+
+const decodeJxl = async (image: Buffer): Promise<Buffer | undefined> =>
   (await supportsImageType("image/jxl"))
     ? image
-    : new Promise((resolve) => {
-        const worker = new Worker("System/JXL.js/jxl_dec.js", {
-          name: "JXL.js",
-        });
+    : decodeInWorker(
+        new Worker("System/JXL.js/jxl_dec.js", { name: "JXL.js" }),
+        { image, jxlSrc: "image.jxl" }
+      );
 
-        worker.postMessage({ image, jxlSrc: "image.jxl" });
-        worker.addEventListener("message", (message: JxlDecodeResponse) => {
-          resolve(imgDataToBuffer(message?.data?.imgData));
-          worker.terminate();
-        });
-      });
-
-const decodeHeic = async (image: Buffer): Promise<Buffer> => {
-  if (await supportsImageType("image/heic")) return image;
-
-  return new Promise((resolve) => {
-    const worker = new Worker(new URL("utils/heic.worker", import.meta.url), {
-      name: "libheif",
-    });
-
-    worker.postMessage(image);
-    worker.addEventListener(
-      "message",
-      ({ data: imageData }: { data: ImageData }) => {
-        resolve(imgDataToBuffer(imageData));
-        worker.terminate();
-      }
-    );
-  });
-};
+const decodeHeic = async (image: Buffer): Promise<Buffer | undefined> =>
+  (await supportsImageType("image/heic"))
+    ? image
+    : decodeInWorker(
+        new Worker(new URL("utils/heic.worker", import.meta.url), {
+          name: "libheif",
+        }),
+        image
+      );
 
 const aniToGif = async (aniBuffer: Buffer): Promise<Buffer> => {
   const gif = await getGifJs();
@@ -86,7 +109,7 @@ const aniToGif = async (aniBuffer: Buffer): Promise<Buffer> => {
   await Promise.all(
     images.map(
       (image) =>
-        new Promise<void>((resolve) => {
+        new Promise<void>((resolve, reject) => {
           const imageIcon = new Image();
           const bufferUrl = bufferToUrl(Buffer.from(image));
           gif.setOptions({ transparent: "" });
@@ -101,6 +124,14 @@ const aniToGif = async (aniBuffer: Buffer): Promise<Buffer> => {
               });
               cleanUpBufferUrl(bufferUrl);
               resolve();
+            },
+            ONE_TIME_PASSIVE_EVENT
+          );
+          imageIcon.addEventListener(
+            "error",
+            () => {
+              cleanUpBufferUrl(bufferUrl);
+              reject(new Error("Invalid cursor frame"));
             },
             ONE_TIME_PASSIVE_EVENT
           );
@@ -224,15 +255,20 @@ const canLoadNative = async (
 ): Promise<boolean> =>
   new Promise((resolve) => {
     const image = new Image();
+    const bufferUrl = bufferToUrl(file, getMimeType("", extension));
+    const finish = (loaded: boolean): void => {
+      cleanUpBufferUrl(bufferUrl);
+      resolve(loaded);
+    };
 
-    image.addEventListener("load", () => resolve(true), ONE_TIME_PASSIVE_EVENT);
+    image.addEventListener("load", () => finish(true), ONE_TIME_PASSIVE_EVENT);
     image.addEventListener(
       "error",
-      () => resolve(false),
+      () => finish(false),
       ONE_TIME_PASSIVE_EVENT
     );
 
-    image.src = bufferToUrl(file, getMimeType("", extension));
+    image.src = bufferUrl;
   });
 
 export const decodeImageToBuffer = async (

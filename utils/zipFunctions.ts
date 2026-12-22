@@ -1,4 +1,4 @@
-import { basename, extname, join } from "path";
+import { basename, join } from "path";
 import {
   type AsyncZipOptions,
   type AsyncZippable,
@@ -103,7 +103,8 @@ export const unarchive = async (
 
   const sevenZip = await window.SevenZip();
   const fileName = basename(path);
-  const extractFolder = join("/", basename(path, extname(path)));
+  // A folder named after the archive could be one Emscripten has, e.g. `/tmp`
+  const extractFolder = "/archive";
 
   sevenZip.FS.mkdir(extractFolder);
   sevenZip.FS.chdir(extractFolder);
