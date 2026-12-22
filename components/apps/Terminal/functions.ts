@@ -180,27 +180,38 @@ export const autoComplete = (
   });
 };
 
+/** Splits on pipes which are not inside of double quotes. */
+export const splitPipes = (command: string): string[] =>
+  command.match(/(?:[^"|]|"[^"]*"?)+/g) || [];
+
+export const wildcardToRegExp = (pattern: string): RegExp =>
+  new RegExp(
+    `^${pattern
+      .split("*")
+      .map((text) => text.replace(/[$()+.?[\\\]^{|}]/g, String.raw`\$&`))
+      .join(".*")}$`
+  );
+
 export const parseCommand = (
   commandString: string,
   pipedCommand = ""
 ): string[] => {
   let readingQuotedArg = false;
+  let readingArg = false;
   let currentArg = "";
-  const addArg = (acc: string[]): void => {
-    acc.push(currentArg);
-    currentArg = "";
-  };
   const parsedCommand = [...commandString].reduce<string[]>(
     (acc, char, index) => {
-      if (pipedCommand && index > pipedCommand.length) {
-        currentArg += char;
-      } else if (char === " " && !readingQuotedArg && currentArg) {
-        addArg(acc);
-      } else if (char === '"') {
-        readingQuotedArg = !readingQuotedArg;
-        if (!readingQuotedArg) addArg(acc);
+      const isPipedInput = pipedCommand && index > pipedCommand.length;
+
+      if (char === " " && !readingQuotedArg && !isPipedInput) {
+        if (readingArg) acc.push(currentArg);
+        currentArg = "";
+        readingArg = false;
       } else {
-        currentArg += char;
+        readingArg = true;
+
+        if (char === '"' && !isPipedInput) readingQuotedArg = !readingQuotedArg;
+        else currentArg += char;
       }
 
       return acc;
@@ -208,7 +219,7 @@ export const parseCommand = (
     []
   );
 
-  return currentArg ? [...parsedCommand, currentArg] : parsedCommand;
+  return readingArg ? [...parsedCommand, currentArg] : parsedCommand;
 };
 
 export const printTable = (
@@ -299,13 +310,12 @@ export const clearAnsiBackground = (text: string): string =>
   text.replace(/;48;2;/g, ";48;0;").replace(/;48;5;/g, ";48;0;");
 
 export const readClipboardToTerminal = (localEcho: LocalEcho): void => {
-  try {
-    navigator.clipboard
-      ?.readText?.()
-      .then((clipboardText) => localEcho.handleCursorInsert(clipboardText));
-  } catch {
-    // Ignore failure to read clipboard
-  }
+  navigator.clipboard
+    ?.readText?.()
+    .then((clipboardText) => localEcho.handleCursorInsert(clipboardText))
+    .catch(() => {
+      // Ignore failure to read clipboard
+    });
 };
 
 export const formatToExtension = (format: string): string => {
