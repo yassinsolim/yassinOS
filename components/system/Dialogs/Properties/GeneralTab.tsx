@@ -52,7 +52,7 @@ const GeneralTab: FC<TabProps> = ({ icon, id, isShortcut, pid, url }) => {
   const extension = useMemo(() => getExtension(url || ""), [url]);
   const extType = getFileType(extension);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { fs, readdir, rename, stat, updateFolder } = useFileSystem();
+  const { exists, fs, readdir, rename, stat, updateFolder } = useFileSystem();
   const stats = useStats(url);
   const [fileCount, setFileCount] = useState(0);
   const [folderCount, setFolderCount] = useState(0);
@@ -62,54 +62,62 @@ const GeneralTab: FC<TabProps> = ({ icon, id, isShortcut, pid, url }) => {
   const checkedFileCounts = useRef(false);
   const abortControllerRef = useRef<AbortController>(undefined);
   const [folderIcon, setFolderIcon] = useState(FOLDER_ICON);
+  const currentName = basename(url, isShortcut ? extname(url) : undefined);
+  const renameEntry = useCallback(
+    async (name: string): Promise<void> => {
+      let newName = removeInvalidFilenameCharacters(name).trim();
+
+      if (newName.endsWith(".")) newName = newName.slice(0, -1);
+
+      if (!newName || newName === currentName) return;
+
+      const directoryName = dirname(url);
+      const renamedPath = `${join(directoryName, newName)}${
+        isShortcut ? extname(url) : ""
+      }`;
+
+      // Renaming would replace the entry which already has this name
+      if ((await exists(renamedPath)) || !(await rename(url, renamedPath))) {
+        return;
+      }
+
+      if (directoryName === DESKTOP_PATH) {
+        saveUnpositionedDesktopIcons(setIconPositions);
+      }
+
+      updateFolder(directoryName, renamedPath, url);
+
+      if (directoryName === DESKTOP_PATH) {
+        setIconPositions((currentPositions) => {
+          const { [url]: iconPosition, ...newPositions } = currentPositions;
+
+          if (iconPosition) {
+            newPositions[renamedPath] = iconPosition;
+          }
+
+          return newPositions;
+        });
+      }
+    },
+    [
+      currentName,
+      exists,
+      isShortcut,
+      rename,
+      setIconPositions,
+      updateFolder,
+      url,
+    ]
+  );
   const okAction = useCallback(async (): Promise<void> => {
-    if (inputRef.current && url && inputRef.current.value !== basename(url)) {
-      let newName = removeInvalidFilenameCharacters(
-        inputRef.current.value
-      ).trim();
-
-      if (newName?.endsWith(".")) {
-        newName = newName.slice(0, -1);
-      }
-
-      if (newName) {
-        const directoryName = dirname(url);
-        const renamedPath = `${join(directoryName, newName)}${
-          isShortcut ? extname(url) : ""
-        }`;
-
-        if (directoryName === DESKTOP_PATH) {
-          saveUnpositionedDesktopIcons(setIconPositions);
-        }
-
-        if (await rename(url, renamedPath)) {
-          updateFolder(directoryName, renamedPath, url);
-        }
-
-        if (dirname(url) === DESKTOP_PATH) {
-          setIconPositions((currentPositions) => {
-            const { [url]: iconPosition, ...newPositions } = currentPositions;
-
-            if (iconPosition) {
-              newPositions[renamedPath] = iconPosition;
-            }
-
-            return newPositions;
-          });
-        }
-      }
+    try {
+      if (inputRef.current && url) await renameEntry(inputRef.current.value);
+    } catch {
+      // Failed to rename, the entry keeps its name
     }
 
     closeWithTransition(id);
-  }, [
-    closeWithTransition,
-    id,
-    isShortcut,
-    rename,
-    setIconPositions,
-    updateFolder,
-    url,
-  ]);
+  }, [closeWithTransition, id, renameEntry, url]);
 
   useEffect(() => {
     if (isDirectory && fs) {
@@ -173,10 +181,8 @@ const GeneralTab: FC<TabProps> = ({ icon, id, isShortcut, pid, url }) => {
             <td>
               <input
                 ref={inputRef}
-                defaultValue={basename(
-                  url,
-                  isShortcut ? extname(url) : undefined
-                )}
+                aria-label="Name"
+                defaultValue={currentName}
                 enterKeyHint="done"
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {

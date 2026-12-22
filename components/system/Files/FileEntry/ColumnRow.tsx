@@ -1,5 +1,5 @@
 import type Stats from "browserfs/dist/node/core/node_fs_stats";
-import { useCallback, useState, useRef, useEffect, memo } from "react";
+import { useCallback, useState, useEffect, memo } from "react";
 import { useTheme } from "styled-components";
 import StyledColumnRow from "components/system/Files/FileEntry/StyledColumnRow";
 import { type Columns } from "components/system/Files/FileManager/Columns/constants";
@@ -35,17 +35,22 @@ const ColumnRow: FC<{
     };
   }, [formats.dateModified, isDirectory, path, stat, stats]);
   const [columnData, setColumnData] = useState<ColumnDataProps>();
-  const creatingRef = useRef(false);
 
   useEffect(() => {
-    if (!columnData && !creatingRef.current) {
-      creatingRef.current = true;
-      getColumnData().then((newColumnData) => {
-        setColumnData(newColumnData);
-        creatingRef.current = false;
+    let canceled = false;
+
+    getColumnData()
+      .then((newColumnData) => {
+        if (!canceled) setColumnData(newColumnData);
+      })
+      .catch(() => {
+        // The entry was removed before its stats were read
       });
-    }
-  }, [columnData, getColumnData]);
+
+    return () => {
+      canceled = true;
+    };
+  }, [getColumnData]);
 
   return (
     <StyledColumnRow>

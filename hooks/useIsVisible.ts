@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { DEFAULT_INTERSECTION_OPTIONS } from "utils/constants";
 
 export const useIsVisible = (
@@ -6,15 +6,12 @@ export const useIsVisible = (
   parentSelector?: string | React.RefObject<HTMLElement | null>,
   alwaysVisible = false
 ): boolean => {
-  const watching = useRef(false);
   const [isVisible, setIsVisible] = useState(alwaysVisible);
 
   useEffect(() => {
-    if (alwaysVisible || !elementRef.current || watching.current) return;
+    if (alwaysVisible || !elementRef.current) return;
 
-    watching.current = true;
-
-    new IntersectionObserver(
+    const observer = new IntersectionObserver(
       (entries) =>
         entries.forEach(({ isIntersecting }) => setIsVisible(isIntersecting)),
       {
@@ -25,7 +22,12 @@ export const useIsVisible = (
           elementRef.current.parentElement,
         ...DEFAULT_INTERSECTION_OPTIONS,
       }
-    ).observe(elementRef.current);
+    );
+
+    observer.observe(elementRef.current);
+
+    // eslint-disable-next-line consistent-return
+    return () => observer.disconnect();
   }, [alwaysVisible, elementRef, parentSelector]);
 
   return isVisible;

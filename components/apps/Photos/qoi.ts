@@ -127,6 +127,10 @@ function transcode_qoi_to_png(data) {
   if (channels !== 3 && channels !== 4 && colorspace !== 1) {
     return;
   }
+  // Each row is encoded as one stored block, which can't be over 64 KB
+  if (width <= 0 || 1 + width * channels > 0xffff) {
+    return;
+  }
 
   const length = data.length - 8;
   const canvas = [];
@@ -208,6 +212,9 @@ function transcode_qoi_to_png(data) {
       position += 1;
     }
   }
+  // A truncated image ends within a row
+  while (canvas.length % width !== 0) canvas.push(0);
+
   return encode_png(canvas, width, channels);
 }
 

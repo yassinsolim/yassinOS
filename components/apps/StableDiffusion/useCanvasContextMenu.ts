@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from "react";
+import { removeInvalidFilenameCharacters } from "components/system/Files/FileManager/functions";
 import { useMenu } from "contexts/menu";
 import {
   type ContextMenuCapture,
@@ -21,7 +22,7 @@ const useCanvasContextMenu = (
     async (savePath: string): Promise<string> => {
       if (canvasRef.current) {
         return createSnapshot(
-          `${prompt}.png`,
+          `${removeInvalidFilenameCharacters(prompt).trim() || "Stable Diffusion"}.png`,
           canvasToBuffer(canvasRef.current),
           undefined,
           false,

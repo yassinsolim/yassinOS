@@ -1,6 +1,7 @@
-import { basename, join } from "path";
+import { join } from "path";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { parseCommand } from "components/apps/Terminal/functions";
+import useCloseOnEscape from "components/system/Dialogs/useCloseOnEscape";
 import { type ComponentProcessProps } from "components/system/Apps/RenderComponent";
 import StyledRun from "components/system/Dialogs/Run/StyledRun";
 import StyledButton from "components/system/Dialogs/StyledButton";
@@ -45,6 +46,16 @@ const utilCommandMap: Record<string, () => void> = {
   sheep: spawnSheep,
 };
 
+const findProcess = (name: string): string | undefined => {
+  const lowerName = name.toLowerCase();
+  const program = (resourceAliasMap[lowerName] || name).toLowerCase();
+
+  return Object.entries(processDirectory).find(
+    ([processName, { dialogProcess }]) =>
+      !dialogProcess && processName.toLowerCase() === program
+  )?.[0];
+};
+
 const Run: FC<ComponentProcessProps> = ({ id }) => {
   const {
     open,
@@ -64,154 +75,143 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
         setIsEmptyInput(!(target as HTMLInputElement)?.value),
       []
     );
+  const closeOnEscape = useCloseOnEscape(id);
+  const downloadIpfsFile = useCallback(
+    async (ipfsUrl: string): Promise<string> => {
+      const ipfsData = await getIpfsResource(ipfsUrl);
+      const fileName = await createPath(
+        await getIpfsFileName(ipfsUrl, ipfsData),
+        DESKTOP_PATH,
+        ipfsData
+      );
+
+      await updateFolder(DESKTOP_PATH, fileName);
+
+      return join(DESKTOP_PATH, fileName);
+    },
+    [createPath, updateFolder]
+  );
+  const openWith = useCallback(
+    (pid: string, url: string): void => {
+      open(pid, { url });
+      if (url) updateRecentFiles(url, pid);
+    },
+    [open, updateRecentFiles]
+  );
+  const openPath = useCallback(
+    async (
+      path: string,
+      browserUrl: string,
+      program?: string
+    ): Promise<boolean> => {
+      if ((await lstat(path)).isDirectory()) {
+        open("FileExplorer", { url: path }, "");
+
+        return true;
+      }
+
+      if (program) {
+        const pid = findProcess(program);
+
+        if (pid) openWith(pid, pid === "Browser" ? browserUrl : path);
+        else notFound(program);
+
+        return Boolean(pid);
+      }
+
+      const extension = getExtension(path);
+
+      if (extension === SHORTCUT_EXTENSION) {
+        const { pid, url } = getShortcutInfo(await readFile(path));
+
+        if (pid) openWith(pid, url);
+      } else {
+        const pid = getProcessByFileExtension(extension) || "OpenWith";
+
+        openWith(pid, pid === "Browser" ? browserUrl : path);
+      }
+
+      return true;
+    },
+    [lstat, open, openWith, readFile]
+  );
+  const openResource = useCallback(
+    async (resource: string): Promise<boolean> => {
+      if (await exists(resource)) return openPath(resource, resource);
+
+      const [program, ...args] = parseCommand(resource);
+      const target = args.length > 0 ? args.join(" ") : program;
+      const targetProgram = args.length > 0 ? program : undefined;
+
+      if (target.startsWith("nostr:")) {
+        open("Messenger", { url: target });
+
+        return true;
+      }
+
+      if (target.startsWith("ipfs://")) {
+        return openPath(await downloadIpfsFile(target), target, targetProgram);
+      }
+
+      if (await exists(target)) return openPath(target, target, targetProgram);
+
+      const pid = findProcess(program);
+
+      if (pid) {
+        open(pid, target === program ? undefined : { url: target });
+
+        return true;
+      }
+
+      const utilCommand = utilCommandMap[resource.toLowerCase()];
+
+      if (utilCommand) {
+        utilCommand();
+
+        return true;
+      }
+
+      notFound(resource);
+
+      return false;
+    },
+    [downloadIpfsFile, exists, open, openPath]
+  );
   const runResource = useCallback(
     async (resource?: string) => {
       if (!resource) return;
 
+      let opened = false;
+
       setRunning(true);
 
-      const addRunHistoryEntry = (): void =>
+      try {
+        opened = await openResource(resource);
+      } catch {
+        notFound(resource);
+      }
+
+      setRunning(false);
+
+      if (opened) {
         setRunHistory((currentRunHistory) =>
           currentRunHistory[0] === resource
             ? currentRunHistory
             : [resource, ...currentRunHistory]
         );
-      const [resourcePid, ...resourceUrl] = parseCommand(resource);
-      let resourcePath = resource;
-      let closeOnExecute = true;
-      const resourceExists = await exists(resourcePath);
-
-      if (!resourceExists) {
-        resourcePath =
-          resourceUrl.length > 0 ? resourceUrl.join(" ") : resourcePid;
+        closeWithTransition(id);
       }
-
-      const isNostr = resourcePath.startsWith("nostr:");
-
-      if (isNostr) open("Messenger", { url: resourcePath });
-
-      const isIpfs = resourcePath.startsWith("ipfs://");
-
-      if (resourceExists || isNostr || isIpfs || (await exists(resourcePath))) {
-        if (isIpfs) {
-          try {
-            const ipfsData = await getIpfsResource(resourcePath);
-
-            resourcePath = join(
-              DESKTOP_PATH,
-              await createPath(
-                await getIpfsFileName(resourcePath, ipfsData),
-                DESKTOP_PATH,
-                ipfsData
-              )
-            );
-            updateFolder(DESKTOP_PATH, basename(resourcePath));
-          } catch {
-            // Ignore failure to get ipfs resource
-          }
-        }
-
-        if ((await lstat(resourcePath)).isDirectory()) {
-          open("FileExplorer", { url: resourcePath }, "");
-          addRunHistoryEntry();
-        } else if (
-          resourcePid &&
-          resourceUrl.length > 0 &&
-          resourcePath !== resource
-        ) {
-          const [pid] =
-            Object.entries(processDirectory)
-              .filter(([, { dialogProcess }]) => !dialogProcess)
-              .find(
-                ([processName]) =>
-                  processName.toLowerCase() === resourcePid.toLowerCase()
-              ) || [];
-
-          if (pid) {
-            const openUrl =
-              pid === "Browser" && isIpfs
-                ? resourceUrl.join(" ")
-                : resourcePath;
-
-            open(pid, { url: openUrl });
-            addRunHistoryEntry();
-            if (openUrl) updateRecentFiles(openUrl, pid);
-          } else {
-            notFound(resourcePid);
-            closeOnExecute = false;
-          }
-        } else {
-          const extension = getExtension(resourcePath);
-
-          if (extension === SHORTCUT_EXTENSION) {
-            const { pid, url } = getShortcutInfo(await readFile(resourcePath));
-
-            if (pid) {
-              open(pid, { url });
-              if (url) updateRecentFiles(url, pid);
-            }
-          } else {
-            const basePid = getProcessByFileExtension(extension) || "OpenWith";
-            const openUrl =
-              basePid === "Browser" && isIpfs ? resource : resourcePath;
-
-            open(basePid, { url: openUrl });
-            if (openUrl && basePid) updateRecentFiles(openUrl, basePid);
-          }
-
-          addRunHistoryEntry();
-        }
-      } else {
-        const [pid] =
-          Object.entries(processDirectory)
-            .filter(([, { dialogProcess }]) => !dialogProcess)
-            .find(
-              ([processName]) =>
-                processName.toLowerCase() ===
-                (
-                  resourceAliasMap[resourcePid.toLowerCase()] || resourcePid
-                ).toLowerCase()
-            ) || [];
-
-        if (pid) {
-          open(
-            pid,
-            resourcePath === resourcePid ? undefined : { url: resourcePath }
-          );
-          addRunHistoryEntry();
-        } else if (utilCommandMap[resource.toLowerCase()]) {
-          utilCommandMap[resource.toLowerCase()]();
-          addRunHistoryEntry();
-        } else {
-          notFound(resource);
-          closeOnExecute = false;
-        }
-      }
-
-      setRunning(false);
-
-      if (closeOnExecute) closeWithTransition(id);
     },
-    [
-      closeWithTransition,
-      createPath,
-      exists,
-      id,
-      lstat,
-      open,
-      readFile,
-      setRunHistory,
-      updateFolder,
-      updateRecentFiles,
-    ]
+    [closeWithTransition, id, openResource, setRunHistory]
   );
 
   useLayoutEffect(() => {
-    if (foregroundId === id) {
+    // The input can't keep the focus while it's disabled
+    if (foregroundId === id && !running) {
       inputRef.current?.focus(PREVENT_SCROLL);
       if (inputRef.current?.value) inputRef.current?.select();
     }
-  }, [foregroundId, id]);
+  }, [foregroundId, id, running]);
 
   useLayoutEffect(() => {
     if (runProcess?.url && inputRef.current) {
@@ -230,6 +230,7 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
           haltEvent(event);
         }
       }}
+      {...closeOnEscape}
     >
       <figure>
         <Icon alt="Run" imgSize={32} src={`${ICON_PATH}/run.webp`} />
@@ -244,9 +245,14 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
             disabled={running}
             id={OPEN_ID}
             onBlurCapture={({ relatedTarget }) => {
+              const isControl =
+                relatedTarget instanceof HTMLButtonElement ||
+                relatedTarget instanceof HTMLSelectElement;
+
               if (
-                !runProcess?.componentWindow ||
-                runProcess.componentWindow.contains(relatedTarget)
+                !isControl &&
+                (!runProcess?.componentWindow ||
+                  runProcess.componentWindow.contains(relatedTarget))
               ) {
                 inputRef.current?.focus(PREVENT_SCROLL);
               } else {
@@ -257,14 +263,8 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
               checkIsEmpty as React.ChangeEventHandler<HTMLInputElement>
             }
             onFocusCapture={() => setIsInputFocused(true)}
-            onKeyDownCapture={(event) => {
-              const { key } = event;
-
+            onKeyDownCapture={({ key }) => {
               if (key === "Enter") runResource(inputRef.current?.value.trim());
-              if (key === "Escape") {
-                haltEvent(event);
-                closeWithTransition(id);
-              }
             }}
             onKeyUp={
               checkIsEmpty as React.KeyboardEventHandler<HTMLInputElement>
@@ -272,6 +272,7 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
             {...ADDRESS_INPUT_PROPS}
           />
           <select
+            aria-label="Run history"
             disabled={runHistory.length === 0}
             name="addressHistory"
             onChange={({ target }) => {

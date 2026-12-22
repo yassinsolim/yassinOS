@@ -2,7 +2,7 @@ import { loadFiles } from "utils/functions";
 
 declare global {
   interface Window {
-    effectInit: (canvas: HTMLCanvasElement) => void;
+    effectInit: (canvas: HTMLCanvasElement) => () => void;
   }
 }
 
@@ -15,16 +15,23 @@ export const libs = [
 const CoastalLandscape = async (el?: HTMLElement | null): Promise<void> => {
   if (!el) return;
 
-  await loadFiles(libs);
-
   const canvas = document.createElement("canvas");
 
   canvas.height = window.innerHeight;
   canvas.width = window.innerWidth;
 
-  window.effectInit(canvas);
-
   el.append(canvas);
+
+  await loadFiles(libs);
+
+  if (!canvas.isConnected) return;
+
+  const stopEffect = window.effectInit(canvas);
+
+  window.WallpaperDestroy = () => {
+    stopEffect();
+    window.WallpaperDestroy = undefined;
+  };
 };
 
 export default CoastalLandscape;

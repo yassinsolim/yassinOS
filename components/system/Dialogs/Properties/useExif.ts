@@ -3,18 +3,23 @@ import { type PropertiesMetaData } from "components/system/Dialogs/Properties";
 
 type NumberObject = { toString: () => string };
 
-type EXIFData = string | number | NumberObject;
+type EXIFData = string | number | NumberObject | undefined;
 
 type EXIFObject = Record<string, EXIFData>;
 
-const maybeConvertValue = (value: EXIFData): string | number => {
-  if (typeof value === "number" || typeof value === "string") return value;
-  if ("toString" in value) return value.toString();
+// exif-js stores the tags it doesn't know under the key "undefined"
+const FILTER_KEYS = new Set(["UserComment", "undefined"]);
 
-  return "";
-};
-
-const FILTER_KEYS = new Set(["UserComment"]);
+// ... and the values it can't read as undefined
+const toMetaData = (data: EXIFObject): Record<string, string | number> =>
+  Object.fromEntries(
+    Object.entries(data)
+      .filter(([key, value]) => !FILTER_KEYS.has(key) && value !== undefined)
+      .map(([key, value]) => [
+        key,
+        typeof value === "number" ? value : String(value),
+      ])
+  );
 
 const useExif = (
   fileData: Buffer | undefined,
@@ -22,54 +27,46 @@ const useExif = (
   setMetaData: React.Dispatch<React.SetStateAction<PropertiesMetaData>>
 ): void => {
   useEffect(() => {
-    if (fileData && !currentExif) {
-      import("exif-js").then(({ default: EXIF }) => {
-        const { thumbnail, ...data } = EXIF.readFromBinaryFile(
-          fileData?.buffer
-        ) as EXIFObject;
-        const { blob, ...thumbnailData } = (thumbnail as EXIFObject) || {};
-        const thumbEntries = Object.entries(thumbnailData);
-        const exifEntries = Object.entries(data);
-        const hasThumbData = thumbEntries.length > 0;
-        const hasExifData = exifEntries.length > 0;
+    if (!fileData || currentExif) return;
+
+    let canceled = false;
+
+    import("exif-js")
+      .then(({ default: EXIF }) => {
+        if (canceled) return;
+
+        // Copied, as fileData can be a view into a larger buffer
+        const { thumbnail, ...data } = (EXIF.readFromBinaryFile(
+          new Uint8Array(fileData).buffer
+        ) || {}) as EXIFObject;
+        const { blob, ...thumbnailData } = (thumbnail || {}) as EXIFObject;
+        const exifMetaData = toMetaData(data);
+        const thumbMetaData = toMetaData(thumbnailData);
+        const hasExifData = Object.keys(exifMetaData).length > 0;
+        const hasThumbData = Object.keys(thumbMetaData).length > 0;
+
+        if (!hasExifData && !hasThumbData) return;
+
+        if (hasThumbData && blob) {
+          thumbMetaData.Image = URL.createObjectURL(blob as Blob);
+        }
 
         setMetaData((currentMetaData) => ({
           ...currentMetaData,
-          exif:
-            hasThumbData || hasExifData
-              ? {
-                  ...(hasExifData
-                    ? {
-                        EXIF: Object.fromEntries(
-                          exifEntries
-                            .filter(([key]) => !FILTER_KEYS.has(key))
-                            .map(([key, value]) => [
-                              key,
-                              maybeConvertValue(value),
-                            ])
-                        ),
-                      }
-                    : {}),
-                  ...(hasThumbData
-                    ? {
-                        Thumbnail: {
-                          ...Object.fromEntries(
-                            thumbEntries.map(([key, value]) => [
-                              key,
-                              maybeConvertValue(value),
-                            ])
-                          ),
-                          ...(blob
-                            ? { Image: URL.createObjectURL(blob as Blob) }
-                            : {}),
-                        },
-                      }
-                    : {}),
-                }
-              : undefined,
+          exif: {
+            ...(hasExifData ? { EXIF: exifMetaData } : {}),
+            ...(hasThumbData ? { Thumbnail: thumbMetaData } : {}),
+          },
         }));
+      })
+      .catch(() => {
+        // Malformed EXIF data, there is none to show
       });
-    }
+
+    // eslint-disable-next-line consistent-return
+    return () => {
+      canceled = true;
+    };
   }, [currentExif, fileData, setMetaData]);
 };
 

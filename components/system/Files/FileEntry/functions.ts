@@ -56,6 +56,7 @@ import {
   getYouTubeUrlId,
   isSafari,
   isYouTubeUrl,
+  loadFiles,
   resizeImage,
 } from "utils/functions";
 
@@ -682,6 +683,9 @@ export const getInfoWithExtension = (
           if (!error && contents.length > 0 && !signal.aborted) {
             const htmlToImage = await getHtmlToImage();
 
+            // Viewing a folder must not run scripts from the documents in it
+            await loadFiles(["/Program Files/Marked/purify.min.js"]);
+
             if (signal.aborted) return;
 
             const containerElement = document.createElement("div");
@@ -697,7 +701,9 @@ export const getInfoWithExtension = (
             // eslint-disable-next-line deprecation/deprecation
             containerElement.style.webkitUserSelect = "none";
 
-            containerElement.innerHTML = contents.toString();
+            containerElement.innerHTML = window.DOMPurify.sanitize(
+              contents.toString()
+            );
 
             document.body.append(containerElement);
 

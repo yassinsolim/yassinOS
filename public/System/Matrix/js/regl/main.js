@@ -41,6 +41,8 @@ window.Matrix = async (canvas, config) => {
 
 	await Promise.all([loadJS("/System/Matrix/lib/regl.min.js"), loadJS("/System/Matrix/lib/gl-matrix.js")]);
 
+	if (!canvas.isConnected) return;
+
 	const resize = (resOverride = config.resolution) => {
     const resolution = typeof resOverride === "number" ? resOverride : config.resolution;
 
@@ -71,6 +73,14 @@ window.Matrix = async (canvas, config) => {
 	const screenUniforms = { tex: pipeline[pipeline.length - 1].outputs.primary };
 	const drawToScreen = regl({ uniforms: screenUniforms });
 	await Promise.all(pipeline.map((step) => step.ready));
+
+	// Another wallpaper was picked while this one was loading
+	if (!canvas.isConnected) {
+		if (window.onresize === resize) window.onresize = null;
+		regl.destroy();
+		return;
+	}
+
 	const tick = regl.frame(({ viewportWidth, viewportHeight }) => {
 		if (config.once) {
 			tick.cancel();
@@ -92,6 +102,8 @@ window.Matrix = async (canvas, config) => {
 
   window.WallpaperDestroy = () => {
     previouslyLoaded = true;
+    window.WallpaperDestroy = undefined;
+    if (window.onresize === resize) window.onresize = null;
 
     try {
       drawToScreen.destroy();
