@@ -227,4 +227,4 @@ export const createInputReporter = (
   };
 };
 
-export { isAllowedParentOrigin } from "shell/protocol";
+export { isAllowedParentOrigin, type RoomPointer } from "shell/protocol";

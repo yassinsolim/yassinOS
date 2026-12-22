@@ -1,4 +1,4 @@
-import { type RoomPointer } from "shell/protocol";
+import { type RoomPointer } from "utils/embedBridge";
 
 // the room's controller drives a pointer over the main screen: the parent
 // says where it is (in this frame's css pixels) and what it does, and it
