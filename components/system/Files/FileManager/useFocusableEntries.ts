@@ -113,8 +113,7 @@ const useFocusableEntries = (
           button === 0 &&
           x === pageX &&
           y === pageY &&
-          focusedEntries.length !== 1 &&
-          focusedEntries[0] !== file
+          focusedEntries.length !== 1
         ) {
           blurEntry();
           focusEntry(file);

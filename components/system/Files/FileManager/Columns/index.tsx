@@ -6,7 +6,6 @@ import { type SortBy } from "components/system/Files/FileManager/useSortBy";
 import StyledColumns from "components/system/Files/FileManager/Columns/StyledColumns";
 import {
   DEFAULT_COLUMN_ORDER,
-  MAX_STEPS_PER_RESIZE,
   type ColumnName,
   type Columns as ColumnsObject,
 } from "components/system/Files/FileManager/Columns/constants";
@@ -31,55 +30,60 @@ const Columns: FC<ColumnsProps> = ({
   setColumns,
 }) => {
   const { sizes } = useTheme();
-  const draggingRef = useRef("");
-  const lastClientX = useRef(0);
+  const resizingRef = useRef<{
+    name: ColumnName;
+    startWidth: number;
+    startX: number;
+  }>(undefined);
   const { setSortOrder, sortOrders } = useSession();
   const [, sortedBy = "name", ascending] = sortOrders[directory] ?? [];
   const onPointerDownCapture = useCallback(
-    (name: string) => (event: React.PointerEvent<HTMLLIElement>) => {
+    (name: ColumnName) => (event: React.PointerEvent<HTMLLIElement>) => {
       if (event.button !== 0) return;
 
-      draggingRef.current =
-        (event.target as HTMLElement).className === "resize" ? name : "";
-      lastClientX.current = event.clientX;
+      if ((event.target as HTMLElement).className === "resize") {
+        resizingRef.current = {
+          name,
+          startWidth: columns[name].width,
+          startX: event.clientX,
+        };
+        // Keep following the pointer once it leaves the header
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } else {
+        resizingRef.current = undefined;
+      }
     },
-    []
+    [columns]
   );
   const onPointerMoveCapture = useCallback(
     (event: React.PointerEvent<HTMLLIElement>) => {
-      if (draggingRef.current) {
-        const dragName = draggingRef.current as ColumnName;
+      if (!resizingRef.current) return;
 
-        setColumns((currentColumns) => {
-          if (!currentColumns?.[dragName]) return currentColumns;
+      const { name, startWidth, startX } = resizingRef.current;
+      const width = Math.max(
+        startWidth + event.clientX - startX,
+        sizes.fileManager.columnMinWidth
+      );
 
-          const newColumns = { ...currentColumns };
-          const newSize =
-            newColumns[dragName].width + event.clientX - lastClientX.current;
-
-          if (
-            newSize < sizes.fileManager.columnMinWidth ||
-            Math.abs(lastClientX.current - event.clientX) > MAX_STEPS_PER_RESIZE
-          ) {
-            return newColumns;
+      setColumns(
+        (currentColumns) =>
+          currentColumns && {
+            ...currentColumns,
+            [name]: { ...currentColumns[name], width },
           }
-
-          newColumns[dragName].width = newSize;
-          lastClientX.current = event.clientX;
-
-          return newColumns;
-        });
-      }
+      );
     },
     [setColumns, sizes.fileManager.columnMinWidth]
   );
+  const onPointerCancelCapture = useCallback(() => {
+    resizingRef.current = undefined;
+  }, []);
   const onPointerUpCapture = useCallback(
     (name: string) => (event: React.PointerEvent<HTMLLIElement>) => {
       if (event.button !== 0) return;
 
-      if (draggingRef.current) {
-        draggingRef.current = "";
-        lastClientX.current = 0;
+      if (resizingRef.current) {
+        resizingRef.current = undefined;
       } else {
         const sortBy = name as SortBy;
 
@@ -100,6 +104,7 @@ const Columns: FC<ColumnsProps> = ({
         {DEFAULT_COLUMN_ORDER.map((name) => (
           <li
             key={columns[name].name}
+            onPointerCancelCapture={onPointerCancelCapture}
             onPointerDownCapture={onPointerDownCapture(name)}
             onPointerMoveCapture={onPointerMoveCapture}
             onPointerUpCapture={onPointerUpCapture(name)}

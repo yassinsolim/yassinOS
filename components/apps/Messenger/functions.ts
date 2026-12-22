@@ -27,7 +27,6 @@ import {
 } from "components/apps/Messenger/constants";
 import {
   type ChatEvents,
-  type DecryptedContent,
   type NostrEvents,
   type NostrProfile,
   type ProfileData,
@@ -114,32 +113,34 @@ export const getKeyFromTags = (tags: string[][] = []): string => {
   return key;
 };
 
-const decryptedContent: DecryptedContent = {};
+const decryptContent = async (
+  content: string,
+  pubkey: string
+): Promise<string> =>
+  window.nostr?.nip04
+    ? window.nostr.nip04.decrypt(pubkey, content)
+    : nip04.decrypt(toHexKey(getPrivateKey()), pubkey, content);
 
-export const decryptMessage = async (
+const decryptedMessages = new Map<string, Promise<string>>();
+
+export const decryptMessage = (
   id: string,
   content: string,
   pubkey: string
-): Promise<string | false> => {
-  if (decryptedContent[id] || decryptedContent[id] === false) {
-    return decryptedContent[id];
+): Promise<string> => {
+  let message = decryptedMessages.get(id);
+
+  if (!message) {
+    message = decryptContent(content, pubkey).catch(() => {
+      // Try again next time, e.g. after the extension is unlocked
+      decryptedMessages.delete(id);
+
+      return "";
+    });
+    decryptedMessages.set(id, message);
   }
 
-  decryptedContent[id] = content;
-
-  try {
-    const message = await (window.nostr?.nip04
-      ? window.nostr.nip04.decrypt(pubkey, content)
-      : nip04.decrypt(toHexKey(getPrivateKey()), pubkey, content));
-
-    decryptedContent[id] = message;
-
-    return message;
-  } catch {
-    decryptedContent[id] = "";
-
-    return "";
-  }
+  return message;
 };
 
 const encryptMessage = async (
@@ -210,11 +211,9 @@ export const copyKeyMenuItems = (
 ): MenuItem[] => [
   {
     action: () => {
-      navigator.clipboard
-        ?.writeText(nip19.npubEncode(hexKey))
-        .catch(() => {
-          // Ignore failure to copy npub address
-        });
+      navigator.clipboard?.writeText(nip19.npubEncode(hexKey)).catch(() => {
+        // Ignore failure to copy npub address
+      });
     },
     label: "Copy npub address",
   },
@@ -290,6 +289,10 @@ export const createMessageEvent = async (
 
 const VALID_PICTURE_PROTOCOLS = new Set(["http", "https", "data"]);
 
+// Profiles are written by other people's clients, so any field can be any type
+const getText = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
 export const dataToProfile = (
   publicKey: string,
   data?: ProfileData,
@@ -301,21 +304,23 @@ export const dataToProfile = (
     display_name,
     name,
     nip05,
-    picture,
+    picture: pictureData,
     username,
     website,
   } = data || {};
+  const picture = getText(pictureData);
   const [protocol = ""] = picture?.split(":") || [];
 
   return {
-    about,
-    banner,
+    about: getText(about),
+    banner: getText(banner),
     created_at,
     data,
-    nip05,
+    nip05: getText(nip05),
     picture: VALID_PICTURE_PROTOCOLS.has(protocol) ? picture : undefined,
-    userName: display_name || name || username || "Guest",
-    website,
+    userName:
+      getText(display_name) || getText(name) || getText(username) || "Guest",
+    website: getText(website),
   };
 };
 
@@ -408,9 +413,20 @@ export const getWebSocketStatusIcon = (status?: number): string => {
   }
 };
 
+const HTML_ENTITIES: Record<string, string> = {
+  '"': "&quot;",
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+
+export const escapeHtml = (content: string): string =>
+  content.replace(/["&<>]/g, (character) => HTML_ENTITIES[character]);
+
 export const convertImageLinksToHtml = (content: string): string =>
   content.replace(
-    /https?:\/\/\S+\.(?:png|jpg|jpeg|gif|webp)/gi,
+    // The extension has to end the path, e.g. not https://www.pngwing.com
+    /https?:\/\/[^\s<]+\.(?:png|jpe?g|gif|webp)(?!\.?[\w%/-])(?:\?[^\s<]*)?/gi,
     (match) => `<img decoding="async" loading="lazy" src="${match}" />`
   );
 

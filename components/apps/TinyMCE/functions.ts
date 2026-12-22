@@ -22,18 +22,16 @@ export const setReadOnlyMode = (editor: Editor, callback: () => void): void => {
   editor.mode.set("readonly");
 };
 
-const allowedCorsDomains = new Set(["wikipedia.org", "archive.org"]);
+const allowedCorsDomains = ["wikipedia.org", "archive.org"];
 
 export const isCorsUrl = (url?: string): boolean => {
   if (!url) return false;
 
   try {
     const { hostname } = new URL(url);
-    const [, domain, tld] = hostname.split(".");
 
-    return (
-      allowedCorsDomains.has(`${domain}.${tld}`) ||
-      allowedCorsDomains.has(hostname)
+    return allowedCorsDomains.some(
+      (domain) => hostname === domain || hostname.endsWith(`.${domain}`)
     );
   } catch {
     return false;

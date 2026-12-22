@@ -121,16 +121,18 @@ const Vim: FC<ComponentProcessProps> = ({ id }) => {
       loading.current = true;
       loadVim();
     }
+  }, [loadVim]);
 
-    return () => {
+  useEffect(
+    () => () => {
       if (
-        !loading &&
         window.VimWrapperModule?.VimModule?.asmLibraryArg?._vimjs_prepare_exit()
       ) {
         window.VimWrapperModule?.VimModule?.exit?.();
       }
-    };
-  }, [loadVim]);
+    },
+    []
+  );
 
   return (
     <StyledVim>

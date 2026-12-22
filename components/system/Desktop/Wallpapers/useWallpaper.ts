@@ -19,6 +19,7 @@ import {
 import {
   type WallpaperMessage,
   type WallpaperConfig,
+  type WallpaperData,
 } from "components/system/Desktop/Wallpapers/types";
 import { useFileSystem } from "contexts/fileSystem";
 import { useSession } from "contexts/session";
@@ -53,7 +54,7 @@ import {
   preloadImage,
 } from "utils/functions";
 
-let slideshowFiles: Record<string, string[]> = {};
+let slideshowFiles: string[] = [];
 
 // embedded (the portfolio's monitor passes ?embed=1&quality=low|high), a low
 // quality wallpaper renders at half resolution and 30 fps
@@ -81,6 +82,7 @@ const useWallpaper = (
       : undefined
   );
   const wallpaperTimerRef = useRef(0);
+  const wallpaperBlobUrlRef = useRef("");
   const sendFramePacing = useCallback((): void => {
     wallpaperWorker.current?.postMessage({
       framePacing: {
@@ -98,6 +100,11 @@ const useWallpaper = (
       cancelWallpaperRun();
       desktopRef.current?.querySelector(BASE_VIDEO_SELECTOR)?.remove();
 
+      if (wallpaperBlobUrlRef.current) {
+        cleanUpBufferUrl(wallpaperBlobUrlRef.current);
+        wallpaperBlobUrlRef.current = "";
+      }
+
       if (!keepCanvas) {
         desktopRef.current?.querySelector(BASE_CANVAS_SELECTOR)?.remove();
 
@@ -111,6 +118,21 @@ const useWallpaper = (
     },
     [desktopRef, wallpaperName]
   );
+  const getPrompts = useCallback(async (): Promise<[string, string][]> => {
+    const promptsFilePath = `${PICTURES_FOLDER}/${PROMPT_FILE}`;
+
+    try {
+      if (await exists(promptsFilePath)) {
+        return JSON.parse(
+          (await readFile(promptsFilePath))?.toString() || "[]"
+        ) as [string, string][];
+      }
+    } catch {
+      // Use the default prompt if the file is malformed
+    }
+
+    return [];
+  }, [exists, readFile]);
   const loadWallpaper = useCallback(
     async (keepCanvas?: boolean) => {
       if (
@@ -157,15 +179,11 @@ const useWallpaper = (
               }),
         };
       } else if (wallpaperName === "STABLE_DIFFUSION") {
-        const promptsFilePath = `${PICTURES_FOLDER}/${PROMPT_FILE}`;
+        const runId = nextWallpaperRun();
 
-        if (await exists(promptsFilePath)) {
-          config = {
-            prompts: JSON.parse(
-              (await readFile(promptsFilePath))?.toString() || "[]"
-            ) as [string, string][],
-          };
-        }
+        config = { prompts: await getPrompts() };
+
+        if (!isCurrentWallpaperRun(runId)) return;
       }
 
       document.documentElement.style.setProperty(
@@ -253,21 +271,25 @@ const useWallpaper = (
               ? "SLIDESHOW"
               : DEFAULT_WALLPAPER
           );
+        const runId = nextWallpaperRun();
 
         WALLPAPER_PATHS[wallpaperName]()
           .then(({ default: wallpaper }) =>
-            wallpaper?.(desktopRef.current, config, fallbackWallpaper)
+            isCurrentWallpaperRun(runId)
+              ? wallpaper?.(desktopRef.current, config, fallbackWallpaper)
+              : undefined
           )
-          .catch(fallbackWallpaper);
+          .catch(() => {
+            if (isCurrentWallpaperRun(runId)) fallbackWallpaper();
+          });
       } else {
         setWallpaper(DEFAULT_WALLPAPER);
       }
     },
     [
       desktopRef,
-      exists,
+      getPrompts,
       isAlt,
-      readFile,
       resetWallpaper,
       sendFramePacing,
       setWallpaper,
@@ -311,28 +333,11 @@ const useWallpaper = (
       ),
     [readdir, lstat]
   );
-  const loadFileWallpaper = useCallback(async () => {
-    let [, currentWallpaperUrl] =
-      /url\((.*)\)/.exec(
-        document.documentElement.style.getPropertyValue(
-          isBeforeBg() ? "--before-background" : "--after-background"
-        )
-      ) || [];
-
-    currentWallpaperUrl = currentWallpaperUrl?.replace(/\\/g, "");
-
-    if (currentWallpaperUrl?.startsWith("blob:")) {
-      cleanUpBufferUrl(currentWallpaperUrl);
-    }
-
-    let wallpaperUrl = "";
-    let fallbackBackground = "";
-    let newWallpaperFit = wallpaperFit;
-    const isSlideshow = wallpaperName === "SLIDESHOW";
-
-    if (isSlideshow) {
-      resetWallpaper();
-
+  const getSlideshowUrl = useCallback(
+    async (
+      currentWallpaperUrl: string,
+      isStale: () => boolean
+    ): Promise<string> => {
       const slideshowFilePath = `${PICTURES_FOLDER}/${SLIDESHOW_FILE}`;
 
       if (!(await exists(slideshowFilePath))) {
@@ -341,32 +346,28 @@ const useWallpaper = (
           JSON.stringify(
             (await exists(PICTURES_FOLDER))
               ? await getAllImages(PICTURES_FOLDER)
-              : "[]"
+              : []
           )
         );
         await updateFolder(PICTURES_FOLDER, SLIDESHOW_FILE);
       }
 
-      slideshowFiles = {
-        [wallpaperImage]: slideshowFiles[wallpaperImage] || [],
-      };
+      if (slideshowFiles.length === 0) {
+        const files = JSON.parse(
+          (await readFile(slideshowFilePath))?.toString() || "[]"
+        ) as string[];
 
-      if (slideshowFiles[wallpaperImage].length === 0) {
-        slideshowFiles[wallpaperImage].push(
-          ...[
-            ...new Set(
-              JSON.parse(
-                (await readFile(slideshowFilePath))?.toString() || "[]"
-              ) as string[]
-            ),
-          ].sort(() => Math.random() - 0.5)
-        );
+        if (isStale() || !Array.isArray(files)) return "";
+
+        slideshowFiles = [...new Set(files)].sort(() => Math.random() - 0.5);
       }
 
-      do {
-        wallpaperUrl = slideshowFiles[wallpaperImage].shift() || "";
+      let wallpaperUrl = "";
 
-        const [nextWallpaper] = slideshowFiles[wallpaperImage];
+      do {
+        wallpaperUrl = slideshowFiles.shift() || "";
+
+        const [nextWallpaper] = slideshowFiles;
 
         if (nextWallpaper) {
           document.querySelector(`#${PRELOAD_ID}`)?.remove();
@@ -385,26 +386,32 @@ const useWallpaper = (
         }
       } while (
         currentWallpaperUrl === wallpaperUrl &&
-        slideshowFiles[wallpaperImage].length > 1
+        slideshowFiles.length > 1
       );
 
-      newWallpaperFit = "fill";
-    } else if (wallpaperHandler[wallpaperName]) {
-      resetWallpaper();
-
-      const newWallpaper = await wallpaperHandler[wallpaperName]({ isAlt });
-
-      if (newWallpaper) {
-        wallpaperUrl = newWallpaper.wallpaperUrl || "";
-        fallbackBackground = newWallpaper.fallbackBackground || "";
-        newWallpaperFit = newWallpaper.newWallpaperFit || newWallpaperFit;
-        wallpaperTimerRef.current = window.setTimeout(
-          loadFileWallpaper,
-          newWallpaper.updateTimeout
-        );
+      return wallpaperUrl;
+    },
+    [exists, getAllImages, readFile, updateFolder, writeFile]
+  );
+  const getFileWallpaper = useCallback(
+    async (
+      currentWallpaperUrl: string,
+      isStale: () => boolean
+    ): Promise<WallpaperData | undefined> => {
+      if (wallpaperName === "SLIDESHOW") {
+        return {
+          fallbackBackground: "",
+          newWallpaperFit: "fill",
+          updateTimeout: SLIDESHOW_TIMEOUT_IN_MILLISECONDS,
+          wallpaperUrl: await getSlideshowUrl(currentWallpaperUrl, isStale),
+        };
       }
-    } else if (await exists(wallpaperImage)) {
-      resetWallpaper();
+
+      if (wallpaperHandler[wallpaperName]) {
+        return wallpaperHandler[wallpaperName]({ isAlt });
+      }
+
+      if (!(await exists(wallpaperImage))) return undefined;
 
       let fileData = await readFile(wallpaperImage);
       const imgExt = getExtension(wallpaperImage);
@@ -416,117 +423,168 @@ const useWallpaper = (
         if (decodedData) fileData = decodedData;
       }
 
-      wallpaperUrl = bufferToUrl(fileData);
+      // Once stale, no reset would revoke this URL
+      if (isStale()) return undefined;
+
+      wallpaperBlobUrlRef.current = bufferToUrl(fileData);
+
+      return {
+        fallbackBackground: "",
+        newWallpaperFit: wallpaperFit,
+        updateTimeout: 0,
+        wallpaperUrl: wallpaperBlobUrlRef.current,
+      };
+    },
+    [
+      exists,
+      getSlideshowUrl,
+      isAlt,
+      readFile,
+      wallpaperFit,
+      wallpaperImage,
+      wallpaperName,
+    ]
+  );
+  const loadFileWallpaper = useCallback(async (): Promise<void> => {
+    // Read before the reset removes it
+    const [, currentWallpaperUrl = ""] =
+      /url\((.*)\)/.exec(
+        document.documentElement.style.getPropertyValue(
+          isBeforeBg() ? "--before-background" : "--after-background"
+        )
+      ) || [];
+
+    resetWallpaper();
+
+    const runId = nextWallpaperRun();
+    const isStale = (): boolean => !isCurrentWallpaperRun(runId);
+    const isSlideshow = wallpaperName === "SLIDESHOW";
+    let wallpaper: WallpaperData | undefined;
+
+    try {
+      wallpaper = await getFileWallpaper(
+        currentWallpaperUrl.replace(/\\/g, ""),
+        isStale
+      );
+    } catch {
+      // Load the default wallpaper instead
     }
 
-    if (wallpaperUrl) {
-      if (VIDEO_FILE_EXTENSIONS.has(getExtension(wallpaperImage))) {
-        const video = document.createElement("video");
+    if (isStale()) return;
 
-        video.src = wallpaperUrl;
+    if (!wallpaper?.wallpaperUrl) {
+      loadWallpaper();
 
-        video.autoplay = true;
-        video.controls = false;
-        video.disablePictureInPicture = true;
-        video.disableRemotePlayback = true;
-        video.loop = true;
-        video.muted = true;
-        video.playsInline = true;
+      return;
+    }
 
-        video.style.position = "absolute";
-        video.style.inset = "0";
-        video.style.width = "100%";
-        video.style.height = "100%";
-        video.style.objectFit = "cover";
-        video.style.objectPosition = "center center";
-        video.style.zIndex = "-1";
+    const { fallbackBackground, newWallpaperFit, updateTimeout, wallpaperUrl } =
+      wallpaper;
 
-        desktopRef.current?.append(video);
-      } else {
-        const applyWallpaper = (url: string): void => {
-          let positionSize = bgPositionSize[newWallpaperFit];
+    if (updateTimeout) {
+      wallpaperTimerRef.current = window.setTimeout(
+        loadFileWallpaper,
+        updateTimeout
+      );
+    }
 
-          if (isSlideshow) {
-            try {
-              const { searchParams } = new URL(url);
-              const { x, y } = Object.fromEntries(searchParams.entries());
+    if (VIDEO_FILE_EXTENSIONS.has(getExtension(wallpaperImage))) {
+      const video = document.createElement("video");
 
-              positionSize = `${parseBgPosition(x)} ${parseBgPosition(y)} / cover`;
-            } catch {
-              // Ignore failure to specify background position
-            }
-          }
+      video.src = wallpaperUrl;
 
-          const repeat = newWallpaperFit === "tile" ? "repeat" : "no-repeat";
-          const isTopWindow = window === window.top;
-          const isAfterNextBackground = isBeforeBg();
+      video.autoplay = true;
+      video.controls = false;
+      video.disablePictureInPicture = true;
+      video.disableRemotePlayback = true;
+      video.loop = true;
+      video.muted = true;
+      video.playsInline = true;
 
-          document.documentElement.style.setProperty(
-            "--background-transition-timing",
-            isSlideshow ? "1.25s" : "0s"
-          );
-          document.documentElement.style.setProperty(
-            `--${isAfterNextBackground ? "after" : "before"}-background`,
-            `url(${CSS.escape(
-              url
-            )}) ${positionSize} ${repeat} fixed border-box border-box ${
-              isTopWindow ? colors.background : colors.text
-            }`
-          );
-          document.documentElement.style.setProperty(
-            "--after-background-opacity",
-            isAfterNextBackground ? "1" : "0"
-          );
-          document.documentElement.style.setProperty(
-            "--before-background-opacity",
-            isAfterNextBackground ? "0" : "1"
-          );
+      video.style.position = "absolute";
+      video.style.inset = "0";
+      video.style.width = "100%";
+      video.style.height = "100%";
+      video.style.objectFit = "cover";
+      video.style.objectPosition = "center center";
+      video.style.zIndex = "-1";
 
-          if (!isTopWindow) {
-            document.documentElement.style.setProperty(
-              "--background-blend-mode",
-              "difference"
-            );
-          }
-        };
+      desktopRef.current?.append(video);
 
-        if (fallbackBackground) {
-          const checkImg = new Image();
+      return;
+    }
 
-          checkImg.addEventListener("load", () => applyWallpaper(wallpaperUrl));
-          checkImg.addEventListener("error", () =>
-            applyWallpaper(fallbackBackground)
-          );
-          checkImg.decoding = "async";
-          checkImg.src = wallpaperUrl;
-        } else {
-          applyWallpaper(wallpaperUrl);
+    const applyWallpaper = (url: string): void => {
+      if (isStale()) return;
 
-          if (isSlideshow) {
-            wallpaperTimerRef.current = window.setTimeout(
-              loadFileWallpaper,
-              SLIDESHOW_TIMEOUT_IN_MILLISECONDS
-            );
-          }
+      const wallpaperFitSetting = newWallpaperFit || wallpaperFit;
+      let positionSize = bgPositionSize[wallpaperFitSetting];
+
+      if (isSlideshow) {
+        try {
+          const { searchParams } = new URL(url);
+          const { x, y } = Object.fromEntries(searchParams.entries());
+
+          positionSize = `${parseBgPosition(x)} ${parseBgPosition(y)} / cover`;
+        } catch {
+          // Ignore failure to specify background position
         }
       }
+
+      const repeat = wallpaperFitSetting === "tile" ? "repeat" : "no-repeat";
+      const isTopWindow = window === window.top;
+      const isAfterNextBackground = isBeforeBg();
+
+      document.documentElement.style.setProperty(
+        "--background-transition-timing",
+        isSlideshow ? "1.25s" : "0s"
+      );
+      document.documentElement.style.setProperty(
+        `--${isAfterNextBackground ? "after" : "before"}-background`,
+        `url(${CSS.escape(
+          url
+        )}) ${positionSize} ${repeat} fixed border-box border-box ${
+          isTopWindow ? colors.background : colors.text
+        }`
+      );
+      document.documentElement.style.setProperty(
+        "--after-background-opacity",
+        isAfterNextBackground ? "1" : "0"
+      );
+      document.documentElement.style.setProperty(
+        "--before-background-opacity",
+        isAfterNextBackground ? "0" : "1"
+      );
+
+      if (!isTopWindow) {
+        document.documentElement.style.setProperty(
+          "--background-blend-mode",
+          "difference"
+        );
+      }
+    };
+
+    if (fallbackBackground) {
+      const checkImg = new Image();
+
+      checkImg.addEventListener("load", () => applyWallpaper(wallpaperUrl));
+      checkImg.addEventListener("error", () =>
+        applyWallpaper(fallbackBackground)
+      );
+      checkImg.decoding = "async";
+      checkImg.src = wallpaperUrl;
     } else {
-      loadWallpaper();
+      applyWallpaper(wallpaperUrl);
     }
   }, [
     colors,
     desktopRef,
-    exists,
-    getAllImages,
-    isAlt,
+    getFileWallpaper,
     loadWallpaper,
-    readFile,
     resetWallpaper,
-    updateFolder,
     wallpaperFit,
     wallpaperImage,
     wallpaperName,
-    writeFile,
   ]);
 
   // the room's still image, painted once it's decoded: embedded in the room
@@ -568,22 +626,22 @@ const useWallpaper = (
 
   useEffect(() => {
     if (sessionLoaded) {
-      if (wallpaperTimerRef.current) {
-        window.clearTimeout(wallpaperTimerRef.current);
-        wallpaperTimerRef.current = 0;
-      }
-
       if (isSpanWallpaper() || wallpaperName === DEFAULT_WALLPAPER) {
         loadRoomWallpaper();
       } else if (
         wallpaperName &&
         !WALLPAPER_WORKER_NAMES.includes(wallpaperName)
       ) {
-        loadFileWallpaper().catch(loadWallpaper);
+        loadFileWallpaper();
       } else {
         loadWallpaper();
       }
     }
+
+    return () => {
+      window.clearTimeout(wallpaperTimerRef.current);
+      wallpaperTimerRef.current = 0;
+    };
   }, [
     loadFileWallpaper,
     loadRoomWallpaper,

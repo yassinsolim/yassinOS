@@ -10,7 +10,7 @@ import StyledButton from "components/system/Dialogs/StyledButton";
 import useFileInfo from "components/system/Files/FileEntry/useFileInfo";
 import useTitle from "components/system/Window/useTitle";
 import { useProcesses } from "contexts/process";
-import { haltEvent } from "utils/functions";
+import { cleanUpBufferUrl, haltEvent } from "utils/functions";
 import { PREVENT_SCROLL } from "utils/constants";
 
 const DetailsTab = dynamic(
@@ -25,7 +25,7 @@ const MEDIA_APPS = new Set([
   "Webamp",
 ]);
 
-const EXIF_TYPES = new Set([".jpg", "jpeg", ".tif", ".tiff"]);
+const EXIF_TYPES = new Set([".jpg", ".jpeg", ".tif", ".tiff"]);
 
 export type MetaData = Record<string, Record<string, string | number>>;
 
@@ -95,6 +95,14 @@ const Properties: FC<ComponentProcessProps> = ({ id }) => {
 
   useEffect(() => propertiesRef.current?.focus(PREVENT_SCROLL), []);
 
+  useEffect(() => {
+    const thumbnailUrl = metaData.exif?.Thumbnail?.Image;
+
+    return () => {
+      if (thumbnailUrl) cleanUpBufferUrl(String(thumbnailUrl));
+    };
+  }, [metaData.exif]);
+
   return (
     <StyledProperties
       ref={propertiesRef}
@@ -107,6 +115,7 @@ const Properties: FC<ComponentProcessProps> = ({ id }) => {
     >
       <nav className="tabs">
         <StyledButton
+          aria-current={onGeneral}
           className={onGeneral ? undefined : "inactive"}
           onClick={onGeneral ? undefined : () => setCurrentTab("general")}
         >
@@ -114,6 +123,7 @@ const Properties: FC<ComponentProcessProps> = ({ id }) => {
         </StyledButton>
         {MEDIA_APPS.has(pid) && !isShortcut && (
           <StyledButton
+            aria-current={onDetails}
             className={onDetails ? undefined : "inactive"}
             onClick={onDetails ? undefined : () => setCurrentTab("details")}
           >

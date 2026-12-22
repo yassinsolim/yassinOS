@@ -2,7 +2,10 @@ import { loadFiles } from "utils/functions";
 
 declare global {
   interface Window {
-    Demo: new (canvas: HTMLCanvasElement, rootPath: string) => unknown;
+    Demo: new (
+      canvas: HTMLCanvasElement,
+      rootPath: string
+    ) => { destroy: () => void };
     Hexells: unknown;
   }
 }
@@ -19,16 +22,25 @@ export const libs = [
 const hexells = async (el?: HTMLElement | null): Promise<void> => {
   if (!el) return;
 
-  await loadFiles(libs);
-
   const canvas = document.createElement("canvas");
 
   canvas.height = window.innerHeight;
   canvas.width = window.innerWidth;
 
-  window.Hexells = new window.Demo(canvas, ROOT_PATH);
-
   el.append(canvas);
+
+  await loadFiles(libs);
+
+  if (!canvas.isConnected) return;
+
+  const demo = new window.Demo(canvas, ROOT_PATH);
+
+  window.Hexells = demo;
+  window.WallpaperDestroy = () => {
+    demo.destroy();
+    window.Hexells = undefined;
+    window.WallpaperDestroy = undefined;
+  };
 };
 
 export default hexells;

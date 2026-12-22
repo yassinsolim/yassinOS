@@ -49,6 +49,11 @@ const StyledOpenWith = styled.div`
         background-color: #000;
         color: #fff;
       }
+
+      &:disabled {
+        background-color: rgb(204 204 204);
+        color: rgb(131 131 131);
+      }
     }
   }
 `;

@@ -152,7 +152,10 @@ const NostrChat: FC<NostrChatProps> = ({
               {selectedRecipientKey === UNKNOWN_PUBLIC_KEY && (
                 <To setRecipientKey={setRecipientKey} />
               )}
-              <ChatLog recipientPublicKey={selectedRecipientKey} />
+              <ChatLog
+                key={selectedRecipientKey}
+                recipientPublicKey={selectedRecipientKey}
+              />
               <SendMessage recipientPublicKey={selectedRecipientKey} />
             </StyledChatContainer>
           ) : (

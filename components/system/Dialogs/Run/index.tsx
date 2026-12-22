@@ -1,6 +1,7 @@
 import { basename, join } from "path";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { parseCommand } from "components/apps/Terminal/functions";
+import useCloseOnEscape from "components/system/Dialogs/useCloseOnEscape";
 import { type ComponentProcessProps } from "components/system/Apps/RenderComponent";
 import StyledRun from "components/system/Dialogs/Run/StyledRun";
 import StyledButton from "components/system/Dialogs/StyledButton";
@@ -64,12 +65,9 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
         setIsEmptyInput(!(target as HTMLInputElement)?.value),
       []
     );
-  const runResource = useCallback(
-    async (resource?: string) => {
-      if (!resource) return;
-
-      setRunning(true);
-
+  const closeOnEscape = useCloseOnEscape(id);
+  const openResource = useCallback(
+    async (resource: string): Promise<boolean> => {
       const addRunHistoryEntry = (): void =>
         setRunHistory((currentRunHistory) =>
           currentRunHistory[0] === resource
@@ -78,7 +76,6 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
         );
       const [resourcePid, ...resourceUrl] = parseCommand(resource);
       let resourcePath = resource;
-      let closeOnExecute = true;
       const resourceExists = await exists(resourcePath);
 
       if (!resourceExists) {
@@ -86,29 +83,28 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
           resourceUrl.length > 0 ? resourceUrl.join(" ") : resourcePid;
       }
 
-      const isNostr = resourcePath.startsWith("nostr:");
+      if (resourcePath.startsWith("nostr:")) {
+        open("Messenger", { url: resourcePath });
+        addRunHistoryEntry();
 
-      if (isNostr) open("Messenger", { url: resourcePath });
+        return true;
+      }
 
       const isIpfs = resourcePath.startsWith("ipfs://");
 
-      if (resourceExists || isNostr || isIpfs || (await exists(resourcePath))) {
+      if (resourceExists || isIpfs || (await exists(resourcePath))) {
         if (isIpfs) {
-          try {
-            const ipfsData = await getIpfsResource(resourcePath);
+          const ipfsData = await getIpfsResource(resourcePath);
 
-            resourcePath = join(
+          resourcePath = join(
+            DESKTOP_PATH,
+            await createPath(
+              await getIpfsFileName(resourcePath, ipfsData),
               DESKTOP_PATH,
-              await createPath(
-                await getIpfsFileName(resourcePath, ipfsData),
-                DESKTOP_PATH,
-                ipfsData
-              )
-            );
-            updateFolder(DESKTOP_PATH, basename(resourcePath));
-          } catch {
-            // Ignore failure to get ipfs resource
-          }
+              ipfsData
+            )
+          );
+          updateFolder(DESKTOP_PATH, basename(resourcePath));
         }
 
         if ((await lstat(resourcePath)).isDirectory()) {
@@ -138,7 +134,8 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
             if (openUrl) updateRecentFiles(openUrl, pid);
           } else {
             notFound(resourcePid);
-            closeOnExecute = false;
+
+            return false;
           }
         } else {
           const extension = getExtension(resourcePath);
@@ -184,19 +181,16 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
           addRunHistoryEntry();
         } else {
           notFound(resource);
-          closeOnExecute = false;
+
+          return false;
         }
       }
 
-      setRunning(false);
-
-      if (closeOnExecute) closeWithTransition(id);
+      return true;
     },
     [
-      closeWithTransition,
       createPath,
       exists,
-      id,
       lstat,
       open,
       readFile,
@@ -205,13 +199,34 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
       updateRecentFiles,
     ]
   );
+  const runResource = useCallback(
+    async (resource?: string) => {
+      if (!resource) return;
+
+      let opened = false;
+
+      setRunning(true);
+
+      try {
+        opened = await openResource(resource);
+      } catch {
+        notFound(resource);
+      }
+
+      setRunning(false);
+
+      if (opened) closeWithTransition(id);
+    },
+    [closeWithTransition, id, openResource]
+  );
 
   useLayoutEffect(() => {
-    if (foregroundId === id) {
+    // The input can't keep the focus while it's disabled
+    if (foregroundId === id && !running) {
       inputRef.current?.focus(PREVENT_SCROLL);
       if (inputRef.current?.value) inputRef.current?.select();
     }
-  }, [foregroundId, id]);
+  }, [foregroundId, id, running]);
 
   useLayoutEffect(() => {
     if (runProcess?.url && inputRef.current) {
@@ -230,6 +245,7 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
           haltEvent(event);
         }
       }}
+      {...closeOnEscape}
     >
       <figure>
         <Icon alt="Run" imgSize={32} src={`${ICON_PATH}/run.webp`} />
@@ -244,9 +260,14 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
             disabled={running}
             id={OPEN_ID}
             onBlurCapture={({ relatedTarget }) => {
+              const isControl =
+                relatedTarget instanceof HTMLButtonElement ||
+                relatedTarget instanceof HTMLSelectElement;
+
               if (
-                !runProcess?.componentWindow ||
-                runProcess.componentWindow.contains(relatedTarget)
+                !isControl &&
+                (!runProcess?.componentWindow ||
+                  runProcess.componentWindow.contains(relatedTarget))
               ) {
                 inputRef.current?.focus(PREVENT_SCROLL);
               } else {
@@ -257,14 +278,8 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
               checkIsEmpty as React.ChangeEventHandler<HTMLInputElement>
             }
             onFocusCapture={() => setIsInputFocused(true)}
-            onKeyDownCapture={(event) => {
-              const { key } = event;
-
+            onKeyDownCapture={({ key }) => {
               if (key === "Enter") runResource(inputRef.current?.value.trim());
-              if (key === "Escape") {
-                haltEvent(event);
-                closeWithTransition(id);
-              }
             }}
             onKeyUp={
               checkIsEmpty as React.KeyboardEventHandler<HTMLInputElement>
@@ -272,6 +287,7 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
             {...ADDRESS_INPUT_PROPS}
           />
           <select
+            aria-label="Run history"
             disabled={runHistory.length === 0}
             name="addressHistory"
             onChange={({ target }) => {
