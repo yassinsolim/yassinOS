@@ -203,6 +203,8 @@ const Search: FC<SearchProps> = ({ toggleSearch }) => {
   }, []);
 
   useEffect(() => {
+    let isStale = false;
+
     if (results.length > 0) {
       results
         .reduce(
@@ -216,9 +218,14 @@ const Search: FC<SearchProps> = ({ toggleSearch }) => {
               else if (result.ref.startsWith(`${VIDEOS_FOLDER}/`)) {
                 pid = "VideoPlayer";
               } else {
-                ({ pid } = isExistingFile(await lstat(result.ref))
-                  ? getCachedShortcut(result.ref)
-                  : getShortcutInfo(await readFile(result.ref)));
+                try {
+                  ({ pid } = isExistingFile(await lstat(result.ref))
+                    ? getCachedShortcut(result.ref)
+                    : getShortcutInfo(await readFile(result.ref)));
+                } catch {
+                  // Indexed file no longer exists
+                  return currentResults;
+                }
               }
             } else pid = getProcessByFileExtension(extension);
 
@@ -238,10 +245,16 @@ const Search: FC<SearchProps> = ({ toggleSearch }) => {
             Videos: [] as lunr.Index.Result[],
           })
         )
-        .then((newResults) => setSubResults(Object.entries(newResults)));
+        .then((newResults) => {
+          if (!isStale) setSubResults(Object.entries(newResults));
+        });
     } else {
       setSubResults([]);
     }
+
+    return () => {
+      isStale = true;
+    };
   }, [lstat, readFile, results]);
 
   return (

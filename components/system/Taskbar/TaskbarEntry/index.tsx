@@ -42,6 +42,8 @@ const TaskbarEntry: FC<TaskbarEntryProps> = ({ icon, id, title }) => {
   const [isPeekVisible, setIsPeekVisible] = useState(false);
   const hidePeekTimerRef = useRef(0);
   const hidePeek = useCallback((): void => {
+    // Only the newest timer is tracked, so drop any pending one first
+    window.clearTimeout(hidePeekTimerRef.current);
     hidePeekTimerRef.current = window.setTimeout(
       () => setIsPeekVisible(false),
       200
