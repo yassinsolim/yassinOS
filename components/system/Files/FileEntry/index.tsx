@@ -36,7 +36,7 @@ import {
   FileEntryIconSize,
 } from "components/system/Files/Views";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import useDoubleClick from "hooks/useDoubleClick";
 import Button from "styles/common/Button";
 import Icon from "styles/common/Icon";
@@ -157,7 +157,7 @@ const FileEntry: FC<FileEntryProps> = ({
   view,
 }) => {
   const { blurEntry, focusEntry } = focusFunctions;
-  const { url: changeUrl } = useProcesses();
+  const { url: changeUrl } = useProcessActions();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const isVisible = useIsVisible(buttonRef, fileManagerRef, isDesktop);
   const isDirectory = useMemo(() => stats.isDirectory(), [stats]);

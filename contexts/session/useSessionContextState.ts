@@ -3,6 +3,8 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useInsertionEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -162,6 +164,15 @@ const useSessionContextState = (): SessionContextState => {
     []
   );
   const initializedSession = useRef(false);
+  const sortOrdersRef = useRef(sortOrders);
+  const aiEnabledRef = useRef(aiEnabled);
+
+  // Keeps the callbacks below stable while still reading current state
+  useInsertionEffect(() => {
+    sortOrdersRef.current = sortOrders;
+    aiEnabledRef.current = aiEnabled;
+  }, [aiEnabled, sortOrders]);
+
   const setAndUpdateIconPositions = useCallback(
     async (positions: SetStateAction<IconPositions>): Promise<void> => {
       if (typeof positions === "function") {
@@ -177,7 +188,7 @@ const useSessionContextState = (): SessionContextState => {
         if (desktopGrid instanceof HTMLOListElement) {
           try {
             const { [DESKTOP_PATH]: [desktopFileOrder = []] = [] } =
-              sortOrders || {};
+              sortOrdersRef.current || {};
             const newDesktopSortOrder = {
               [DESKTOP_PATH]: [
                 [
@@ -207,7 +218,7 @@ const useSessionContextState = (): SessionContextState => {
 
       return setIconPositions(positions);
     },
-    [readdir, sortOrders]
+    [readdir]
   );
   const loadingDebounceRef = useRef(0);
 
@@ -396,38 +407,74 @@ const useSessionContextState = (): SessionContextState => {
     }
   }, [deletePath, lstat, readFile, rootFs, setWallpaper]);
 
-  return {
-    aiEnabled,
-    clockSource,
-    cursor,
-    foregroundId,
-    iconPositions,
-    prependToStack,
-    recentFiles,
-    removeFromStack,
-    runHistory,
-    sessionLoaded,
-    setAiEnabled,
-    setClockSource,
-    setCursor,
-    setForegroundId,
-    setHaltSession,
-    setIconPositions: setAndUpdateIconPositions,
-    setRunHistory,
-    setSortOrder,
-    setThemeName,
-    setViews,
-    setWallpaper,
-    setWindowStates,
-    sortOrders,
-    stackOrder,
-    themeName,
-    updateRecentFiles,
-    views,
-    wallpaperFit,
-    wallpaperImage,
-    windowStates,
-  };
+  const actions = useMemo(
+    () => ({
+      aiEnabledRef,
+      prependToStack,
+      removeFromStack,
+      setAiEnabled,
+      setClockSource,
+      setCursor,
+      setForegroundId,
+      setHaltSession,
+      setIconPositions: setAndUpdateIconPositions,
+      setRunHistory,
+      setSortOrder,
+      setThemeName,
+      setViews,
+      setWallpaper,
+      setWindowStates,
+      updateRecentFiles,
+    }),
+    [
+      prependToStack,
+      removeFromStack,
+      setAndUpdateIconPositions,
+      setSortOrder,
+      setWallpaper,
+      updateRecentFiles,
+    ]
+  );
+
+  return useMemo(
+    () => ({
+      ...actions,
+      actions,
+      aiEnabled,
+      clockSource,
+      cursor,
+      foregroundId,
+      iconPositions,
+      recentFiles,
+      runHistory,
+      sessionLoaded,
+      sortOrders,
+      stackOrder,
+      themeName,
+      views,
+      wallpaperFit,
+      wallpaperImage,
+      windowStates,
+    }),
+    [
+      actions,
+      aiEnabled,
+      clockSource,
+      cursor,
+      foregroundId,
+      iconPositions,
+      recentFiles,
+      runHistory,
+      sessionLoaded,
+      sortOrders,
+      stackOrder,
+      themeName,
+      views,
+      wallpaperFit,
+      wallpaperImage,
+      windowStates,
+    ]
+  );
 };
 
 export default useSessionContextState;

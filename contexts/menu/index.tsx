@@ -1,7 +1,14 @@
 import Menu from "components/system/Menu";
-import contextFactory from "contexts/contextFactory";
+import { contextFactoryWithActions } from "contexts/contextFactory";
 import useMenuContextState from "contexts/menu/useMenuContextState";
 
-const { Provider, useContext } = contextFactory(useMenuContextState, <Menu />);
+const { Provider, useActions, useContext } = contextFactoryWithActions(
+  useMenuContextState,
+  <Menu />
+);
 
-export { Provider as MenuProvider, useContext as useMenu };
+export {
+  Provider as MenuProvider,
+  useContext as useMenu,
+  useActions as useMenuActions,
+};

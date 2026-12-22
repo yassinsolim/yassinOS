@@ -9,7 +9,7 @@ import {
 } from "components/system/Files/FileManager/useFolder";
 import { type FileManagerViewNames } from "components/system/Files/Views";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import {
   DESKTOP_PATH,
@@ -39,7 +39,7 @@ const useFileKeyboardShortcuts = (
   setView?: (newView: FileManagerViewNames) => void
 ): KeyboardShortcutEntry => {
   const { copyEntries, deletePath, moveEntries } = useFileSystem();
-  const { open, url: changeUrl } = useProcesses();
+  const { open, url: changeUrl } = useProcessActions();
   const { openTransferDialog } = useTransferDialog();
   const { foregroundId, setIconPositions } = useSession();
 

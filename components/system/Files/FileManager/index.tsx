@@ -89,8 +89,13 @@ const FileManager: FC<FileManagerProps> = ({
     () => !isStartMenu && !isDesktop && !isDetailsView,
     [isDesktop, isDetailsView, isStartMenu]
   );
-  const { focusedEntries, focusableEntry, ...focusFunctions } =
+  const { blurEntry, focusEntry, focusableEntry, focusedEntries } =
     useFocusableEntries(fileManagerRef, isFileExplorerIconView);
+  // Stable identity, so memoized entries don't re-render with their manager
+  const focusFunctions = useMemo(
+    () => ({ blurEntry, focusEntry }),
+    [blurEntry, focusEntry]
+  );
   const { fileActions, files, folderActions, isLoading, updateFiles } =
     useFolder(url, setRenaming, focusFunctions, {
       hideFolders,

@@ -1,5 +1,5 @@
 import { basename, dirname, isAbsolute, join } from "path";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BFSCallback,
   type FileSystem,
@@ -38,7 +38,7 @@ import useAsyncFs, {
   type ExtendedEmscriptenFileSystem,
   type RootFileSystem,
 } from "contexts/fileSystem/useAsyncFs";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { type UpdateFiles } from "contexts/session/types";
 import {
   CLIPBOARD_FILE_EXTENSIONS,
@@ -152,7 +152,7 @@ const useFileSystemContextState = (): FileSystemContextState => {
     unlink,
     writeFile,
   } = asyncFs;
-  const { closeWithTransition } = useProcesses();
+  const { closeWithTransition } = useProcessActions();
   const fsWatchersRef = useRef<FileSystemWatchers>(
     Object.create(null) as FileSystemWatchers
   );
@@ -846,26 +846,47 @@ const useFileSystemContextState = (): FileSystemContextState => {
     );
   }, [rootFs, updateFolder]);
 
-  return {
-    addFile,
-    addFsWatcher,
-    copyEntries,
-    createPath,
-    deletePath,
-    mapFs,
-    mkdirRecursive,
-    mountEmscriptenFs,
-    mountFs,
-    mountHttpRequestFs,
-    moveEntries,
-    pasteList,
-    removeFsWatcher,
-    setPasteList,
-    unMapFs,
-    unMountFs,
-    updateFolder,
-    ...asyncFs,
-  };
+  return useMemo(
+    () => ({
+      addFile,
+      addFsWatcher,
+      copyEntries,
+      createPath,
+      deletePath,
+      mapFs,
+      mkdirRecursive,
+      mountEmscriptenFs,
+      mountFs,
+      mountHttpRequestFs,
+      moveEntries,
+      pasteList,
+      removeFsWatcher,
+      setPasteList,
+      unMapFs,
+      unMountFs,
+      updateFolder,
+      ...asyncFs,
+    }),
+    [
+      addFile,
+      addFsWatcher,
+      asyncFs,
+      copyEntries,
+      createPath,
+      deletePath,
+      mapFs,
+      mkdirRecursive,
+      mountEmscriptenFs,
+      mountFs,
+      mountHttpRequestFs,
+      moveEntries,
+      pasteList,
+      removeFsWatcher,
+      unMapFs,
+      unMountFs,
+      updateFolder,
+    ]
+  );
 };
 
 export default useFileSystemContextState;

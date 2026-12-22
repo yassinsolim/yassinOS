@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { TRANSITIONS_IN_MILLISECONDS } from "utils/constants";
 import { isSafari } from "utils/functions";
 
@@ -42,12 +42,17 @@ export type ContextMenuCapture = {
   onTouchStart?: React.TouchEventHandler;
 };
 
-type MenuContextState = {
+/** Stable callbacks, so consuming them never re-renders when a menu opens */
+export type MenuActions = {
   contextMenu: (
     getItems: (event?: CaptureTriggerEvent) => MenuItem[]
   ) => ContextMenuCapture;
-  menu: MenuState;
   setMenu: React.Dispatch<React.SetStateAction<MenuState>>;
+};
+
+type MenuContextState = MenuActions & {
+  actions: MenuActions;
+  menu: MenuState;
 };
 
 const useMenuContextState = (): MenuContextState => {
@@ -120,7 +125,12 @@ const useMenuContextState = (): MenuContextState => {
     []
   );
 
-  return { contextMenu, menu, setMenu };
+  const actions = useMemo(() => ({ contextMenu, setMenu }), [contextMenu]);
+
+  return useMemo(
+    () => ({ ...actions, actions, menu }),
+    [actions, menu]
+  );
 };
 
 export default useMenuContextState;

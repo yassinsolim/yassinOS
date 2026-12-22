@@ -12,7 +12,7 @@ import {
   COMPLETE_ACTION,
 } from "components/system/Files/FileManager/useFolder";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import {
   DESKTOP_PATH,
@@ -50,7 +50,7 @@ const useFileDrop = ({
   onDragOver,
   updatePositions,
 }: FileDropProps): FileDrop => {
-  const { url } = useProcesses();
+  const { url } = useProcessActions();
   const processesRef = useProcessesRef();
   const { iconPositions, sortOrders, setIconPositions } = useSession();
   const { exists, mkdirRecursive, updateFolder, writeFile } = useFileSystem();

@@ -29,7 +29,7 @@ import useSortBy, {
   type SortByOrder,
 } from "components/system/Files/FileManager/useSortBy";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import {
   BASE_ZIP_CONFIG,
@@ -159,7 +159,7 @@ const useFolder = (
 
     return () => abortController.abort();
   }, [/* effect dep */ directory]);
-  const { close, closeProcessesByUrl } = useProcesses();
+  const { close, closeProcessesByUrl } = useProcessActions();
   const statsWithShortcutInfo = useCallback(
     async (fileName: string, stats: Stats): Promise<FileStat> => {
       if (
@@ -870,15 +870,27 @@ const useFolder = (
     };
   }, [addFsWatcher, directory, removeFsWatcher, skipFsWatcher, updateFiles]);
 
-  return {
-    fileActions: {
+  const fileActions = useMemo(
+    () => ({
       archiveFiles,
       deleteLocalPath,
       downloadFiles,
       extractFiles,
       newShortcut,
       renameFile,
-    },
+    }),
+    [
+      archiveFiles,
+      deleteLocalPath,
+      downloadFiles,
+      extractFiles,
+      newShortcut,
+      renameFile,
+    ]
+  );
+
+  return {
+    fileActions,
     files: files || {},
     folderActions,
     isLoading,
