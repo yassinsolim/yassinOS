@@ -173,13 +173,16 @@ export const loadButterchurnPreset = (webamp: WebampCI): void => {
 
 let cycleTimerId = 0;
 
-const cycleButterchurnPresets = (webamp: WebampCI): void => {
+export const cycleButterchurnPresets = (webamp: WebampCI): void => {
   window.clearInterval(cycleTimerId);
   cycleTimerId = window.setInterval(() => {
-    if (!webamp) window.clearInterval(cycleTimerId);
-
     loadButterchurnPreset(webamp);
   }, 20000);
+};
+
+export const stopCyclingButterchurnPresets = (): void => {
+  window.clearInterval(cycleTimerId);
+  cycleTimerId = 0;
 };
 
 export const loadMilkdropWhenNeeded = (webamp: WebampCI): void => {
