@@ -136,14 +136,15 @@ const useGlobalKeyboardShortcuts = (): void => {
     const onKeyUp = (event: KeyboardEvent): void => {
       updateKeyStates(event);
 
-      if (
-        metaDown &&
-        fullscreenElement === document.documentElement &&
-        event.key?.toUpperCase() === "META"
-      ) {
+      if (metaDown && event.key?.toUpperCase() === "META") {
+        // Fullscreen can end while Meta is held, so always release it
+        const openStartMenu =
+          !metaComboUsed && fullscreenElement === document.documentElement;
+
         metaDown = false;
-        if (metaComboUsed) metaComboUsed = false;
-        else getNavButtonByTitle(START_BUTTON_TITLE)?.click();
+        metaComboUsed = false;
+
+        if (openStartMenu) getNavButtonByTitle(START_BUTTON_TITLE)?.click();
       }
     };
 
