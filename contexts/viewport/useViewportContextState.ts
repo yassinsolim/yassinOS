@@ -51,16 +51,12 @@ const exitFullscreen = async (): Promise<void> => {
 const toggleKeyboardLock = async (
   fullscreenElement: Element | null
 ): Promise<void> => {
-  try {
-    if (fullscreenElement === document.documentElement) {
-      await (navigator as NavigatorWithKeyboard)?.keyboard?.lock?.(
-        FULLSCREEN_LOCKED_KEYS
-      );
-    } else {
-      (navigator as NavigatorWithKeyboard)?.keyboard?.unlock?.();
-    }
-  } catch {
-    // Ignore failure to lock keys
+  if (fullscreenElement === document.documentElement) {
+    await (navigator as NavigatorWithKeyboard)?.keyboard?.lock?.(
+      FULLSCREEN_LOCKED_KEYS
+    );
+  } else {
+    (navigator as NavigatorWithKeyboard)?.keyboard?.unlock?.();
   }
 };
 
@@ -102,7 +98,9 @@ const useViewportContextState = (): ViewportContextState => {
       // Locking keys can wait on a permission prompt, so don't hold back the
       // state for it or a late lock can overwrite a newer full screen change
       setFullscreenElement(currentFullscreenElement);
-      toggleKeyboardLock(currentFullscreenElement);
+      toggleKeyboardLock(currentFullscreenElement).catch(() => {
+        // Ignore failure to lock keys
+      });
     };
 
     FULLSCREEN_CHANGE_EVENTS.forEach((eventName) =>

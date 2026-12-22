@@ -10,7 +10,7 @@ import themes from "styles/themes";
 const SLOW_FILE = "/slow.file";
 const FAST_FILE = "/fast.file";
 
-const mockReads: Record<string, (data: Buffer) => void> = {};
+const mockReads: Record<string, (data: Buffer | Promise<Buffer>) => void> = {};
 const mockProcess = { libs: ["app.js"], url: "" };
 const mockProcesses = {
   argument: jest.fn(),
@@ -190,6 +190,16 @@ describe("opening another file while one is still being read", () => {
       await act(async () => root.unmount());
       expect(revokeObjectURL).toHaveBeenLastCalledWith(`blob:${FAST_FILE}`);
       root = createRoot(container);
+    });
+
+    test("stops loading when a cartridge can't be read", async () => {
+      await renderApp(SLOW_FILE, useTic80);
+      expect(setLoading).not.toHaveBeenCalled();
+
+      await act(async () =>
+        mockReads[SLOW_FILE](Promise.reject(new Error("ENOENT")))
+      );
+      expect(setLoading).toHaveBeenCalledWith(false);
     });
   });
 

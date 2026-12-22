@@ -68,7 +68,10 @@ const useTic80 = ({
     };
 
     if (getContentWindow && !closing && url !== loadedUrl.current) {
-      loadComputer();
+      loadComputer().catch(() => {
+        // Don't wait forever for a cartridge which can't be read
+        if (!isStale) setLoading(false);
+      });
     }
 
     return () => {

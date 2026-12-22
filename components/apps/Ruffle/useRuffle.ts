@@ -76,19 +76,19 @@ const useRuffle = ({
         const data = await readFile(url);
 
         if (!isStale) await player?.load({ data });
-      } catch {
-        // Ruffle handles error reporting
+      } finally {
+        if (!isStale) {
+          setLoading(false);
+          appendFileToTitle(basename(url, extname(url)));
+        }
       }
-
-      if (isStale) return;
-
-      setLoading(false);
-      appendFileToTitle(basename(url, extname(url)));
     };
 
     if (containerRef.current && player) {
       if (url) {
-        loadFlash();
+        loadFlash().catch(() => {
+          // Ruffle handles error reporting
+        });
       } else {
         containerRef.current.classList.add("drop");
         setLoading(false);
