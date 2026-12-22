@@ -70,10 +70,10 @@ const OpenType: FC<ComponentProcessProps> = ({ id }) => {
   const [font, setFont] = useState<Font>();
   const loadFont = useCallback(
     async (fontUrl: string) => {
-      const { default: openType } = await import("opentype.js");
-      const { buffer } = await readFile(fontUrl);
-
       try {
+        const { default: openType } = await import("opentype.js");
+        const { buffer } = await readFile(fontUrl);
+
         setFont(openType.parse(buffer));
       } catch {
         setUrl(id, "");

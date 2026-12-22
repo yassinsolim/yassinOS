@@ -13,7 +13,12 @@ import { useFileSystem } from "contexts/fileSystem";
 import { type EmscriptenFS } from "contexts/fileSystem/useAsyncFs";
 import { useProcesses } from "contexts/process";
 import { SAVE_PATH } from "utils/constants";
-import { bufferToUrl, getExtension, loadFiles } from "utils/functions";
+import {
+  bufferToUrl,
+  cleanUpBufferUrl,
+  getExtension,
+  loadFiles,
+} from "utils/functions";
 import { zipAsync } from "utils/zipFunctions";
 import { useSnapshots } from "hooks/useSnapshots";
 import useIsolatedContentWindow from "hooks/useIsolatedContentWindow";
@@ -46,12 +51,16 @@ const useEmulator = ({
   const { exists, readFile } = useFileSystem();
   const { createSnapshot } = useSnapshots();
   const mountEmFs = useEmscriptenMount();
-  const { linkElement, processes: { [id]: { closing, libs = [] } = {} } = {} } =
-    useProcesses();
+  const {
+    linkElement,
+    processes: { [id]: { closing, libs = [] } = {} } = {},
+    url: setUrl,
+  } = useProcesses();
   const { prependFileToTitle } = useTitle(id);
   const emulatorRef = useRef<Emulator>(undefined);
   const getContentWindow = useIsolatedContentWindow(id, containerRef);
   const loadedUrl = useRef<string>(undefined);
+  const gameUrl = useRef("");
   const loadRom = useCallback(
     async (fileUrl: string) => {
       const contentWindow = getContentWindow?.();
@@ -85,9 +94,11 @@ const useEmulator = ({
       );
       const rom = await readFile(fileUrl);
 
-      contentWindow.EJS_gameUrl = bufferToUrl(
+      cleanUpBufferUrl(gameUrl.current);
+      gameUrl.current = bufferToUrl(
         zip ? Buffer.from(await zipAsync({ [basename(fileUrl)]: rom })) : rom
       );
+      contentWindow.EJS_gameUrl = gameUrl.current;
       contentWindow.EJS_core = core;
 
       const saveName = `${basename(fileUrl)}.sav`;
@@ -95,6 +106,8 @@ const useEmulator = ({
 
       contentWindow.EJS_onGameStart = withWindowConstructor<OnGameStart>(
         ({ detail: { emulator: currentEmulator } }) => {
+          cleanUpBufferUrl(gameUrl.current);
+
           const loadState = async (): Promise<void> => {
             if (await exists(savePath)) {
               currentEmulator.loadState?.(await readFile(savePath));
@@ -169,17 +182,25 @@ const useEmulator = ({
 
   useEffect(() => {
     if (url) {
-      if (url !== loadedUrl.current) loadRom(url);
+      if (url !== loadedUrl.current) {
+        loadRom(url).catch(() => {
+          if (loadedUrl.current !== url) return;
+
+          loadedUrl.current = undefined;
+          setUrl(id, "");
+        });
+      }
     } else if (!closing) {
       setLoading(false);
       containerRef.current?.classList.add("drop");
     }
-  }, [closing, containerRef, loadRom, setLoading, url]);
+  }, [closing, containerRef, id, loadRom, setLoading, setUrl, url]);
 
   useEffect(
     () => () => {
-      if (!loading && closing) {
-        emulatorRef.current?.elements.buttons.saveState?.click();
+      if (closing) {
+        cleanUpBufferUrl(gameUrl.current);
+        if (!loading) emulatorRef.current?.elements.buttons.saveState?.click();
       }
     },
     [closing, loading]
