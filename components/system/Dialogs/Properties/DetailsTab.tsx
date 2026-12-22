@@ -32,8 +32,17 @@ const DetailsTab: FC<TabProps> = ({
   useMediaType(fileData, metaData.mediaType, setMetaData);
 
   useEffect(() => {
-    if (loading && url && !fileData) readFile(url).then(setFileData);
-  }, [fileData, loading, readFile, url]);
+    if (loading && url && !fileData) {
+      readFile(url)
+        .then(setFileData)
+        .catch(() =>
+          setMetaData((currentMetaData) => ({
+            ...currentMetaData,
+            mediaType: {},
+          }))
+        );
+    }
+  }, [fileData, loading, readFile, setMetaData, url]);
 
   return (
     <>

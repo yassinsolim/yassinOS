@@ -20,7 +20,7 @@ import { useSession } from "contexts/session";
 import Button from "styles/common/Button";
 import Icon from "styles/common/Icon";
 import { DEFAULT_LOCALE, ROOT_NAME, SHORTCUT_EXTENSION } from "utils/constants";
-import { getExtension, isYouTubeUrl } from "utils/functions";
+import { getExtension, isYouTubeUrl, label } from "utils/functions";
 import SubIcons from "components/system/Files/FileEntry/SubIcons";
 
 const Details: FC<{
@@ -92,10 +92,13 @@ const Details: FC<{
   return info?.url && stats ? (
     <StyledDetails ref={elementRef}>
       {singleLineView && (
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-        <div className="back" onClick={() => setActiveItem("")}>
+        <Button
+          className="back"
+          onClick={() => setActiveItem("")}
+          {...label("Back")}
+        >
           <RightArrow />
-        </div>
+        </Button>
       )}
       <Icon displaySize={64} imgSize={96} src={info?.icon} />
       <SubIcons

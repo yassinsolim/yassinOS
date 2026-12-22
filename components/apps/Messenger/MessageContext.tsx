@@ -38,6 +38,10 @@ const MessageContext = createContext({
 export const useMessageContext = (): MessagesState =>
   useContext(MessageContext);
 
+const hasSameEvents = (events: Event[], otherEvents: Event[]): boolean =>
+  events.length === otherEvents.length &&
+  events.every(({ id }, index) => id === otherEvents[index].id);
+
 export const useMessages = (recipientPublicKey: string): MessageData => {
   const { outgoingEvents } = useHistoryContext();
   const { events, publicKey } = useMessageContext();
@@ -63,11 +67,10 @@ export const useMessages = (recipientPublicKey: string): MessageData => {
 
     if (
       currentMessages.length !== messages.length ||
-      filteredEvents.length !==
-        messages.reduce<Event[]>(
-          (allMessages, [, moreMessages]) => [...allMessages, ...moreMessages],
-          []
-        ).length
+      !hasSameEvents(
+        currentMessages.flatMap(([, groupedEvents]) => groupedEvents),
+        messages.flatMap(([, groupedEvents]) => groupedEvents)
+      )
     ) {
       setMessages(currentMessages);
     }
@@ -112,7 +115,7 @@ export const MessageProvider = memo<FC<MessageProviderProps>>(
         ),
       ];
 
-      if (currentEvents.length !== events.length) setEvents(currentEvents);
+      if (!hasSameEvents(currentEvents, events)) setEvents(currentEvents);
     }, [chatEvents, events, outgoingEvents]);
 
     useEffect(() => {
