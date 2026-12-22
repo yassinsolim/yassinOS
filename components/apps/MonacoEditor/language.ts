@@ -19,7 +19,7 @@ export type PrettierError = Error &
 const prettyLanguages = new Set([
   "json",
   "css",
-  "sass",
+  "scss",
   "less",
   "html",
   "markdown",
@@ -29,7 +29,7 @@ const prettyLanguages = new Set([
 const getLanguageParser = async (
   language: string
 ): Promise<Parser | undefined> => {
-  if (["css", "sass", "less"].includes(language)) {
+  if (["css", "scss", "less"].includes(language)) {
     return {
       parser: language,
       plugins: [await import("prettier/plugins/postcss")],

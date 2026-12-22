@@ -101,19 +101,34 @@ const useWindowTransitions = (
   }, [closing, componentWindow, minimized, taskbarEntry]);
 
   useEffect(() => {
+    let frame = 0;
     const monitorViewportResize = (): void => {
-      if (maximized) {
-        setMaximize((currentMaximize: Variant) => ({
-          ...currentMaximize,
+      window.cancelAnimationFrame(frame);
+      // The window's position is also adjusted on resize, so wait for it
+      frame = window.requestAnimationFrame(() => {
+        const { x = 0, y = 0 } =
+          componentWindow?.parentElement?.getBoundingClientRect() || {};
+
+        setMaximize({
+          ...baseMaximize,
           ...getMaxDimensions(),
-        }));
-      }
+          x: 0 - x,
+          y: 0 - y,
+        });
+      });
     };
 
-    window.addEventListener("resize", monitorViewportResize, { passive: true });
+    if (componentWindow && maximized) {
+      window.addEventListener("resize", monitorViewportResize, {
+        passive: true,
+      });
+    }
 
-    return () => window.removeEventListener("resize", monitorViewportResize);
-  }, [maximized]);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", monitorViewportResize);
+    };
+  }, [componentWindow, maximized]);
 
   return {
     animate:

@@ -35,15 +35,25 @@ type WapmGetPackageQueryResponse = {
   };
 };
 
-const createWapmGetPackageQuery = (command: string): string => `{
-  getPackage(name: "${command}") {
-    versions {
-      distribution {
-        piritaDownloadUrl
+type WapmPackageQuery = {
+  query: string;
+  variables: { name: string };
+};
+
+const createWapmGetPackageQuery = (name: string): WapmPackageQuery => ({
+  query: `
+    query getPackage($name: String!) {
+      getPackage(name: $name) {
+        versions {
+          distribution {
+            piritaDownloadUrl
+          }
+        }
       }
     }
-  }
-}`;
+  `,
+  variables: { name },
+});
 
 type WapmCommandQuery = {
   operationName: string;
@@ -78,18 +88,17 @@ const findMagicNumberIndex = (
   magicNumber: Uint8Array,
   last = false
 ): number => {
-  const bufferArray = [...buffer];
-  const magicNumberArray = [...magicNumber];
-  const arrays = bufferArray.map((_, i) =>
-    bufferArray.slice(i, i + magicNumberArray.length)
-  );
-  const checkArray = (array: number[]): boolean =>
-    array.every((number, index) => number === magicNumberArray[index]);
-  const foundIndex = last
-    ? arrays.findLastIndex((array) => checkArray(array))
-    : arrays.findIndex((array) => checkArray(array));
+  const lastIndex = buffer.length - magicNumber.length;
 
-  return foundIndex === -1 ? (last ? buffer.length : 0) : foundIndex;
+  for (let offset = 0; offset <= lastIndex; offset += 1) {
+    const index = last ? lastIndex - offset : offset;
+
+    if (magicNumber.every((byte, i) => buffer[index + i] === byte)) {
+      return index;
+    }
+  }
+
+  return last ? buffer.length : 0;
 };
 
 const fetchCommandFromWAPM = async ({
@@ -102,7 +111,7 @@ const fetchCommandFromWAPM = async ({
   try {
     const packageResponse = (await (
       await fetch(REGISTRY_URL, {
-        body: JSON.stringify({ query: createWapmGetPackageQuery(command) }),
+        body: JSON.stringify(createWapmGetPackageQuery(command)),
         headers: { "content-type": "application/json" },
         method: "POST",
       })

@@ -82,7 +82,14 @@ const PeekWindow: FC<PeekWindowProps> = ({ id }) => {
         src={image}
         {...HIGH_PRIORITY_ELEMENT}
       />
-      <Button className="close" onClick={onClose} {...label("Close")}>
+      <Button
+        className="close"
+        onClick={(event) => {
+          haltEvent(event);
+          onClose();
+        }}
+        {...label("Close")}
+      >
         <CloseIcon />
       </Button>
       {showControls && (

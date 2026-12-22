@@ -55,11 +55,21 @@ const Contact: FC<ContactProps> = ({
   );
 
   useEffect(() => {
+    let canceled = false;
+
     if (content && isVisible) {
-      decryptMessage(id, content, pubkey).then(
-        (message) => message && setDecryptedContent(message)
-      );
+      decryptMessage(id, content, pubkey)
+        .then((message) => {
+          if (!canceled) setDecryptedContent(message || "");
+        })
+        .catch(() => {
+          // Ignore failure to decrypt the preview
+        });
     }
+
+    return () => {
+      canceled = true;
+    };
   }, [content, id, isVisible, pubkey]);
 
   useEffect(() => {

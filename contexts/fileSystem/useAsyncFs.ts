@@ -151,26 +151,23 @@ const useAsyncFs = (): AsyncFSModule => {
             if (!renameError) {
               resolve(true);
             } else if (renameError.code === "ENOTSUP") {
-              fs.lstat(
-                oldPath,
-                (_statsError, stats = Object.create(null) as Stats) => {
-                  if (stats.isDirectory()) {
-                    reject(new Error("Renaming directories is not supported."));
-                  } else {
-                    fs.readFile(oldPath, (readError, data) =>
+              fs.lstat(oldPath, (statsError, stats) => {
+                if (statsError || !stats) {
+                  reject(statsError || new Error("Failed to rename file."));
+                } else if (stats.isDirectory()) {
+                  reject(new Error("Renaming directories is not supported."));
+                } else {
+                  fs.readFile(oldPath, (readError, data) => {
+                    if (readError) {
+                      reject(readError);
+                    } else {
                       fs.writeFile(newPath, data, (writeError) =>
-                        readError || writeError
-                          ? reject(
-                              readError ||
-                                writeError ||
-                                new Error("Failed to rename file.")
-                            )
-                          : resolve(false)
-                      )
-                    );
-                  }
+                        writeError ? reject(writeError) : resolve(false)
+                      );
+                    }
+                  });
                 }
-              );
+              });
             } else if (renameError.code === "EISDIR") {
               rootFs?.umount(oldPath);
               asyncFs.rename(oldPath, newPath).then(resolve, reject);
