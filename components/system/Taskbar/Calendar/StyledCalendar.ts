@@ -1,6 +1,7 @@
 import { m as motion } from "motion/react";
 import styled from "styled-components";
 import { SolidOnLowPower } from "components/system/Taskbar/TaskbarPanel";
+import focusRing from "styles/common/focusRing";
 import { TASKBAR_HEIGHT } from "utils/constants";
 
 const StyledCalendar = styled(motion.section)`
@@ -20,9 +21,11 @@ const StyledCalendar = styled(motion.section)`
     padding: 4px 10px 19px;
     white-space: nowrap;
 
-    td {
+    td,
+    th {
       color: #fff;
       display: inline-table;
+      font-weight: inherit;
       height: 40px;
       line-height: 32px;
       margin: 0 1px;
@@ -62,7 +65,7 @@ const StyledCalendar = styled(motion.section)`
         }
       }
 
-      td:not([colspan]) {
+      th {
         height: auto;
         margin-top: -1px;
       }
@@ -75,6 +78,8 @@ const StyledCalendar = styled(motion.section)`
 
         button {
           fill: rgb(223 223 223);
+
+          ${focusRing}
 
           &:hover {
             fill: #fff;

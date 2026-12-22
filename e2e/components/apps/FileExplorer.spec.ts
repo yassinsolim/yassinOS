@@ -148,7 +148,7 @@ test.describe("has files & folders", () => {
     test("can download", async ({ page }) => {
       const downloadPromise = page.waitForEvent("download");
       const supportsSaveFilePicker = await page.evaluate(
-        () => typeof window.showSaveFilePicker === "function"
+        () => "showSaveFilePicker" in window
       );
 
       if (supportsSaveFilePicker) {

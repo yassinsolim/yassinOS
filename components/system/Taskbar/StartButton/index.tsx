@@ -4,9 +4,9 @@ import StyledTaskbarButton from "components/system/Taskbar/StyledTaskbarButton";
 import {
   importStartMenu,
   START_BUTTON_TITLE,
+  TASKBAR_BUTTON_PROPS,
 } from "components/system/Taskbar/functions";
 import useTaskbarContextMenu from "components/system/Taskbar/useTaskbarContextMenu";
-import { DIV_BUTTON_PROPS } from "utils/constants";
 import { label, preloadImage } from "utils/functions";
 import { useMenuPreload } from "hooks/useMenuPreload";
 
@@ -45,9 +45,10 @@ const StartButton: FC<StartButtonProps> = ({
   return (
     <StyledTaskbarButton
       $active={startMenuVisible}
+      aria-expanded={startMenuVisible}
       onClick={onClick}
       $highlight
-      {...DIV_BUTTON_PROPS}
+      {...TASKBAR_BUTTON_PROPS}
       {...label(START_BUTTON_TITLE)}
       {...useTaskbarContextMenu(true)}
       {...useMenuPreload(preloadStartMenu)}

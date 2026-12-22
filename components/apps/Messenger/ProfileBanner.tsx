@@ -17,7 +17,7 @@ import { type ProfileData } from "components/apps/Messenger/types";
 import { useMenu } from "contexts/menu";
 import Button from "styles/common/Button";
 import { MENU_SEPERATOR } from "utils/constants";
-import { haltEvent, toSorted } from "utils/functions";
+import { haltEvent, label, toSorted } from "utils/functions";
 
 const GRADIENT = "linear-gradient(rgba(0, 0, 0, 0.10), rgba(0, 0, 0, 0.5))";
 const STYLING =
@@ -133,7 +133,10 @@ const ProfileBanner: FC<ProfileBannerProps> = ({
 
   return (
     <StyledProfileBanner onContextMenuCapture={haltEvent} style={style}>
-      <Button onClick={selectedRecipientKey ? goHome : newChat}>
+      <Button
+        onClick={selectedRecipientKey ? goHome : newChat}
+        {...label(selectedRecipientKey ? "Back" : "New message")}
+      >
         {selectedRecipientKey ? <Back /> : <Write />}
       </Button>
       {!selectedRecipientKey && connectedRelays.length > 0 && (

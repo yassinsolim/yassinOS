@@ -1,4 +1,4 @@
-import { type MotionProps } from "motion/react";
+import { type MotionProps, useReducedMotion } from "motion/react";
 import { useMemo } from "react";
 import { TASKBAR_HEIGHT, TRANSITIONS_IN_SECONDS } from "utils/constants";
 import { viewHeight } from "utils/functions";
@@ -13,19 +13,22 @@ const useTaskbarItemTransition = (
     () => Math.min(maxHeight, viewHeight() - TASKBAR_HEIGHT),
     [maxHeight]
   );
+  const taskbarItemDuration = useReducedMotion()
+    ? 0
+    : TRANSITIONS_IN_SECONDS.TASKBAR_ITEM;
 
   return {
     animate: "active",
     exit: {
       height: `${height * heightOffset}px`,
       transition: {
-        duration: TRANSITIONS_IN_SECONDS.TASKBAR_ITEM / 10,
+        duration: taskbarItemDuration / 10,
         ease: "circIn",
       },
     },
     initial: "initial",
     transition: {
-      duration: TRANSITIONS_IN_SECONDS.TASKBAR_ITEM,
+      duration: taskbarItemDuration,
       ease: "circOut",
     },
     variants: {

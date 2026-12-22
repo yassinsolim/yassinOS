@@ -79,6 +79,14 @@ const GlobalStyle = styled.createGlobalStyle`
   ul {
     list-style: none;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+    }
+  }
 `;
 
 export default GlobalStyle;
