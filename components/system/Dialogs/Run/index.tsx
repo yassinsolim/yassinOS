@@ -85,7 +85,7 @@ const Run: FC<ComponentProcessProps> = ({ id }) => {
         ipfsData
       );
 
-      updateFolder(DESKTOP_PATH, fileName);
+      await updateFolder(DESKTOP_PATH, fileName);
 
       return join(DESKTOP_PATH, fileName);
     },
