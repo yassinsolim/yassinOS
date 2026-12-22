@@ -1,7 +1,6 @@
 import { useTheme } from "styled-components";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  escapeHtml,
   formatWebLlmProgress,
   responseTweaks,
   speakMessage,
@@ -31,6 +30,7 @@ import Button from "styles/common/Button";
 import {
   canvasToBuffer,
   clsx,
+  escapeHtml,
   getExtension,
   label,
   viewWidth,

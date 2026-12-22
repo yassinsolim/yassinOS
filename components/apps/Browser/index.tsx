@@ -8,7 +8,9 @@ import useHistoryMenu from "components/apps/Browser/useHistoryMenu";
 import useBookmarkMenu from "components/apps/Browser/useBookmarkMenu";
 import {
   createDirectoryIndex,
+  decodePath,
   type DirectoryEntries,
+  encodePath,
 } from "components/apps/Browser/directoryIndex";
 import {
   Arrow,
@@ -78,12 +80,26 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [loading, setLoading] = useState(false);
   const [srcDoc, setSrcDoc] = useState("");
-  const changeHistory = (step: number): void => {
-    moveHistory(step);
+  const changeHistory = useCallback(
+    (step: number): void => {
+      moveHistory(step);
 
-    if (inputRef.current) inputRef.current.value = history[position + step];
-  };
+      if (inputRef.current) inputRef.current.value = history[position + step];
+    },
+    [history, moveHistory, position]
+  );
   const currentUrl = useRef("");
+  const navigationId = useRef(0);
+  const showSrcDoc = (html: string): void => {
+    const iframe = iframeRef.current;
+
+    setSrcDoc(html);
+
+    // React skips an unchanged srcDoc, so the iframe has to be told to reload
+    if (iframe?.getAttribute("srcdoc") === html) {
+      iframe.setAttribute("srcdoc", html);
+    }
+  };
   const changeIframeWindowLocation = (
     newUrl: string,
     contentWindow: Window
@@ -116,13 +132,13 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
   const { backMenu, forwardMenu } = useHistoryMenu(
     history,
     position,
-    moveHistory
+    changeHistory
   );
   const [proxyState, setProxyState] = useState<ProxyState>("CORS");
   const proxyMenu = useProxyMenu(proxyState, setProxyState);
   const bookmarkMenu = useBookmarkMenu();
-  const setUrl = useCallback(
-    async (addressInput: string): Promise<void> => {
+  const loadUrl = useCallback(
+    async (addressInput: string, isStale: () => boolean): Promise<void> => {
       const { contentWindow } = iframeRef.current || {};
 
       if (contentWindow?.location) {
@@ -130,8 +146,18 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
           [".htm", ".html"].includes(getExtension(addressInput)) &&
           (await exists(addressInput));
 
+        if (isStale()) return;
+
         setLoading(true);
-        if (isHtml) setSrcDoc((await readFile(addressInput)).toString());
+
+        if (isHtml) {
+          const html = (await readFile(addressInput)).toString();
+
+          if (isStale()) return;
+
+          showSrcDoc(html);
+        }
+
         setIcon(id, processDirectory.Browser.icon);
 
         if (addressInput.toLowerCase().startsWith(DINO_GAME.url)) {
@@ -143,12 +169,14 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
         } else if (!isHtml) {
           const processedUrl = await getUrlOrSearch(addressInput);
 
+          if (isStale()) return;
+
           if (
             LOCAL_HOST.has(processedUrl.host) ||
             LOCAL_HOST.has(addressInput)
           ) {
             const directory =
-              decodeURI(processedUrl.pathname).replace(/\/$/, "") || "/";
+              decodePath(processedUrl.pathname).replace(/\/$/, "") || "/";
             const searchParams = Object.fromEntries(
               new URLSearchParams(
                 processedUrl.search.replace(";", "&")
@@ -165,38 +193,47 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
               (await stat(directory)).isDirectory()
             ) {
               const dirStats = (
-                await Promise.all<DirectoryEntries>(
-                  (await readdir(directory)).map(async (entry) => {
-                    const href = join(directory, entry);
-                    let description;
-                    let shortcutUrl;
+                await Promise.all(
+                  (await readdir(directory)).map(
+                    async (entry): Promise<DirectoryEntries | undefined> => {
+                      const href = join(directory, entry);
+                      let description;
+                      let shortcutUrl;
 
-                    if (getExtension(entry) === SHORTCUT_EXTENSION) {
+                      if (getExtension(entry) === SHORTCUT_EXTENSION) {
+                        try {
+                          ({ comment: description, url: shortcutUrl } =
+                            getShortcutInfo(await readFile(href)));
+                        } catch {
+                          // Ignore failure to read shortcut
+                        }
+                      }
+
+                      const filePath =
+                        shortcutUrl && (await exists(shortcutUrl))
+                          ? shortcutUrl
+                          : href;
+
                       try {
-                        ({ comment: description, url: shortcutUrl } =
-                          getShortcutInfo(await readFile(href)));
+                        const stats = await stat(filePath);
+                        const isDir = stats.isDirectory();
+
+                        return {
+                          description,
+                          href: isDir && shortcutUrl ? shortcutUrl : href,
+                          icon: isDir ? "folder" : undefined,
+                          modified: getModifiedTime(filePath, stats),
+                          size: isDir || shortcutUrl ? undefined : stats.size,
+                        };
                       } catch {
-                        // Ignore failure to read shortcut
+                        // Leave out entries which can't be read
+                        return undefined;
                       }
                     }
-
-                    const filePath =
-                      shortcutUrl && (await exists(shortcutUrl))
-                        ? shortcutUrl
-                        : href;
-                    const stats = await stat(filePath);
-                    const isDir = stats.isDirectory();
-
-                    return {
-                      description,
-                      href: isDir && shortcutUrl ? shortcutUrl : href,
-                      icon: isDir ? "folder" : undefined,
-                      modified: getModifiedTime(filePath, stats),
-                      size: isDir || shortcutUrl ? undefined : stats.size,
-                    };
-                  })
+                  )
                 )
               )
+                .filter((entry) => entry !== undefined)
                 .sort(
                   (a, b) =>
                     Number(b.icon === "folder") - Number(a.icon === "folder")
@@ -250,6 +287,8 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
                     Number(b.icon === "folder") - Number(a.icon === "folder")
                 );
 
+              if (isStale()) return;
+
               iframeRef.current?.addEventListener(
                 "load",
                 () => {
@@ -267,18 +306,19 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
                           const { origin, pathname, search } = new URL(
                             target.href
                           );
+                          const filePath = decodePath(pathname);
 
                           if (search) {
                             goToLink(
-                              `${origin}${encodeURI(directory)}${search}`
+                              `${origin}${encodePath(directory)}${search}`
                             );
                           } else if (isDir) {
                             goToLink(target.href);
                           } else if (fs && target.href) {
                             getInfoWithExtension(
                               fs,
-                              decodeURI(pathname),
-                              getExtension(pathname),
+                              filePath,
+                              getExtension(filePath),
                               ({ pid, url: infoUrl }) => {
                                 open(pid || "OpenWith", { url: infoUrl });
 
@@ -315,12 +355,16 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
               newTitle = `Index of ${directory}`;
             }
 
-            setSrcDoc(newSrcDoc);
+            if (isStale()) return;
+
+            showSrcDoc(newSrcDoc);
             prependFileToTitle(newTitle);
           } else {
             const addressUrl = PROXIES[proxyState]
               ? await PROXIES[proxyState](processedUrl.href)
               : processedUrl.href;
+
+            if (isStale()) return;
 
             changeIframeWindowLocation(addressUrl, contentWindow);
 
@@ -382,6 +426,24 @@ const Browser: FC<ComponentProcessProps> = ({ id }) => {
       stat,
       updateRecentFiles,
     ]
+  );
+  const setUrl = useCallback(
+    async (addressInput: string): Promise<void> => {
+      navigationId.current += 1;
+
+      const currentNavigation = navigationId.current;
+      const isStale = (): boolean => currentNavigation !== navigationId.current;
+
+      try {
+        await loadUrl(addressInput, isStale);
+      } catch {
+        if (isStale()) return;
+
+        showSrcDoc(NOT_FOUND);
+        prependFileToTitle("404 Not Found");
+      }
+    },
+    [loadUrl, prependFileToTitle]
   );
   const supportsCredentialless = useMemo(
     () => "credentialless" in HTMLIFrameElement.prototype,
