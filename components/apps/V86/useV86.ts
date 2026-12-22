@@ -4,6 +4,7 @@ import {
   BOOT_CD_FD_HD,
   BOOT_FD_CD_HD,
   config,
+  MAX_DEVICE_MEMORY,
   saveExtension,
 } from "components/apps/V86/config";
 import { type V86ImageConfig, getImageType } from "components/apps/V86/image";
@@ -51,29 +52,30 @@ const useV86 = ({
     Record<string, V86Starter | undefined>
   >({});
   const { exists, readFile } = useFileSystem();
-  const saveStateAsync = useCallback(
-    (diskImageUrl: string): Promise<ArrayBuffer> =>
-      new Promise((resolve, reject) => {
-        emulator[diskImageUrl]?.save_state().then(resolve).catch(reject);
-      }),
-    [emulator]
-  );
   const { createSnapshot } = useSnapshots();
   const closeDiskImage = useCallback(
     async (diskImageUrl: string, screenshot?: Buffer): Promise<void> => {
-      await createSnapshot(
-        `${basename(diskImageUrl)}${saveExtension}`,
-        Buffer.from(await saveStateAsync(diskImageUrl)),
-        screenshot
-      );
+      const instance = emulator[diskImageUrl];
+
+      if (!instance) return;
 
       try {
-        emulator[diskImageUrl]?.destroy();
+        await createSnapshot(
+          `${basename(diskImageUrl)}${saveExtension}`,
+          Buffer.from(await instance.save_state()),
+          screenshot
+        );
+      } catch {
+        // A failed save must not keep the emulator running
+      }
+
+      try {
+        instance.destroy();
       } catch {
         // Ignore failures on destroy
       }
     },
-    [createSnapshot, emulator, saveStateAsync]
+    [createSnapshot, emulator]
   );
   const takeScreenshot = useCallback(
     async (fileUrl: string): Promise<Buffer | undefined> => {
@@ -124,7 +126,9 @@ const useV86 = ({
         use_parts: false,
       },
     };
-    const { deviceMemory = 0.25 } = navigator as NavigatorWithMemory;
+    const { deviceMemory: reportedMemory = 0.25 } =
+      navigator as NavigatorWithMemory;
+    const deviceMemory = Math.min(reportedMemory, MAX_DEVICE_MEMORY);
     const v86StarterConfig: V86Config = {
       boot_order: isISO ? BOOT_CD_FD_HD : BOOT_FD_CD_HD,
       memory_size: deviceMemory * 128 * 1024 * 1024,
@@ -140,31 +144,36 @@ const useV86 = ({
 
     if (saveContents) v86StarterConfig.initial_state = { url: saveContents };
 
+    const basefs = URL.createObjectURL(
+      new Blob([JSON.stringify(fs9pV4ToV3())], { type: "application/json" })
+    );
+    const cleanUpUrls = (): void => {
+      cleanUpBufferUrl(bufferUrl);
+      cleanUpBufferUrl(basefs);
+      if (saveContents) cleanUpBufferUrl(saveContents);
+    };
+
     v86StarterConfig.filesystem = {
-      basefs: URL.createObjectURL(
-        new Blob([JSON.stringify(fs9pV4ToV3())], { type: "application/json" })
-      ),
+      basefs,
       baseurl: window.location?.origin ?? "/",
     };
+
+    if (shutdown.current) {
+      cleanUpUrls();
+      return;
+    }
 
     const v86 = new window.V86Starter(v86StarterConfig);
 
     v86.add_listener("emulator-loaded", () => {
+      cleanUpUrls();
+
       if (shutdown.current) {
         v86.destroy();
         return;
       }
 
       appendFileToTitle(basename(url));
-      cleanUpBufferUrl(bufferUrl);
-
-      if (v86StarterConfig.initial_state) {
-        cleanUpBufferUrl(v86StarterConfig.initial_state.url);
-      }
-
-      if (v86StarterConfig.filesystem) {
-        cleanUpBufferUrl(v86StarterConfig.filesystem.basefs);
-      }
 
       containerRef.current?.addEventListener("click", v86.lock_mouse);
 
@@ -216,7 +225,9 @@ const useV86 = ({
             );
           };
 
-          takeScreenshot(url).then(scheduleSaveState).catch(scheduleSaveState);
+          takeScreenshot(url)
+            .then(scheduleSaveState)
+            .catch(() => scheduleSaveState());
         } else {
           emulator[url]?.destroy();
         }

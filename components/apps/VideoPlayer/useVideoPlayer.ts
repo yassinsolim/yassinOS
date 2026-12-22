@@ -83,6 +83,9 @@ const useVideoPlayer = ({
 
     return { buffer, src, type, url };
   }, [cleanUpSource, isYT, readFile, url]);
+  // The player is set up once, but its handlers must use the latest source
+  const sourceRef = useRef({ getSource, url });
+  const loadController = useRef<AbortController>(undefined);
   const initializedUrlRef = useRef(false);
   const playerInitialized = useRef(false);
   const codecBox = useRef<CodecBox>(undefined);
@@ -220,8 +223,11 @@ const useVideoPlayer = ({
       } = {}): Promise<void> => {
         const playerError = target?.player.error();
 
+        const { getSource: getCurrentSource, url: currentUrl } =
+          sourceRef.current;
+
         if (
-          failedToDecodeUrlRef.current !== url &&
+          failedToDecodeUrlRef.current !== currentUrl &&
           type === "error" &&
           (
             [
@@ -238,11 +244,14 @@ const useVideoPlayer = ({
             true
           );
 
-          const { buffer } = await getSource();
+          const { buffer, src } = await getCurrentSource();
+
+          // The canvas player reads the buffer
+          cleanUpBufferUrl(src);
 
           codecBox.current = window.initCodecBox?.({
             canvas: canvasElement as HTMLCanvasElement,
-            file: new File([buffer as BlobPart], basename(url)),
+            file: new File([buffer as BlobPart], basename(currentUrl)),
             onDecoding: (currentTime) => {
               if (!Number.isNaN(currentTime)) {
                 target?.player?.tech_?.stopTrackingCurrentTime();
@@ -250,7 +259,7 @@ const useVideoPlayer = ({
               }
             },
             onError: () => {
-              failedToDecodeUrlRef.current = url;
+              failedToDecodeUrlRef.current = currentUrl;
 
               canvasMode(false, target?.player as VideoPlayer & ControlBar);
 
@@ -340,7 +349,6 @@ const useVideoPlayer = ({
     canvasMode,
     containerRef,
     createPath,
-    getSource,
     id,
     isYT,
     linkElement,
@@ -369,8 +377,18 @@ const useVideoPlayer = ({
     canvasMode(false, player as VideoPlayer & ControlBar);
 
     if (player && url) {
+      loadController.current?.abort();
+      loadController.current = new AbortController();
+
+      const { signal } = loadController.current;
+
       try {
         const { buffer, ...source } = await getSource();
+
+        if (signal.aborted) {
+          cleanUpBufferUrl(source.src);
+          return;
+        }
 
         initializedUrlRef.current = false;
         player.poster("");
@@ -395,14 +413,23 @@ const useVideoPlayer = ({
           const extension = getExtension(source.url);
 
           if (extension === ".mp3" || AUDIO_FILE_EXTENSIONS.has(extension)) {
-            getCoverArt(source.url, buffer).then((coverPicture) => {
-              if (coverPicture) {
-                const coverUrl = bufferToUrl(coverPicture);
+            getCoverArt(source.url, buffer, signal)
+              .then((coverPicture) => {
+                if (coverPicture && !signal.aborted) {
+                  const coverUrl = bufferToUrl(coverPicture);
 
-                player.poster(coverUrl);
-                argument(id, "peekImage", coverUrl);
-              }
-            });
+                  signal.addEventListener(
+                    "abort",
+                    () => cleanUpBufferUrl(coverUrl),
+                    { once: true }
+                  );
+                  player.poster(coverUrl);
+                  argument(id, "peekImage", coverUrl);
+                }
+              })
+              .catch(() => {
+                // Ignore failure to read cover art
+              });
           }
         }
       } catch {
@@ -426,6 +453,10 @@ const useVideoPlayer = ({
   ]);
 
   useEffect(() => {
+    sourceRef.current = { getSource, url };
+  }, [getSource, url]);
+
+  useEffect(() => {
     if (loading && !player) {
       const maybeLoadPlayer = (): boolean => {
         const isLibLoaded = typeof window.videojs === "function";
@@ -440,6 +471,7 @@ const useVideoPlayer = ({
 
     return () => {
       if (closing) {
+        loadController.current?.abort();
         codecBox.current?.exit?.();
         cleanUpSource();
         player?.dispose();

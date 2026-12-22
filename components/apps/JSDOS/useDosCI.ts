@@ -58,18 +58,24 @@ const useDosCI = (
   const { createSnapshot } = useSnapshots();
   const closeBundle = useCallback(
     async (bundleUrl: string, screenshot?: Buffer, closeInstance = false) => {
-      if (dosCI[bundleUrl]) {
-        await createSnapshot(
-          `${basename(bundleUrl)}${saveExtension}`,
-          Buffer.from(((await dosCI[bundleUrl].persist()) as Uint8Array) || []),
-          screenshot
-        );
+      const ci = dosCI[bundleUrl];
+
+      if (ci) {
+        try {
+          await createSnapshot(
+            `${basename(bundleUrl)}${saveExtension}`,
+            Buffer.from(((await ci.persist()) as Uint8Array) || []),
+            screenshot
+          );
+        } catch {
+          // A failed save must not keep the emulator running
+        }
       }
 
       if (closeInstance) {
         try {
           await dosInstance?.stop();
-          await dosCI[bundleUrl]?.exit();
+          await ci?.exit();
         } catch {
           // Ignore errors during closing
         }
@@ -118,7 +124,14 @@ const useDosCI = (
     const stateUrl = (await exists(savePath))
       ? bufferToUrl(await readFile(savePath))
       : undefined;
-    const ci = await dosInstance?.run(bundleURL, stateUrl);
+    let ci: CommandInterface | undefined;
+
+    try {
+      ci = await dosInstance?.run(bundleURL, stateUrl);
+    } finally {
+      cleanUpBufferUrl(bundleURL);
+      if (stateUrl) cleanUpBufferUrl(stateUrl);
+    }
 
     if (ci) {
       const canvas = containerRef.current?.querySelector("canvas");
@@ -128,16 +141,17 @@ const useDosCI = (
         setDosCI({ [url]: ci });
         appendFileToTitle(basename(url));
         argument(id, "mute", () => {
-          ci.mute();
+          ci?.mute();
           argument(id, "muted", true);
         });
         argument(id, "unmute", () => {
-          ci.unmute();
+          ci?.unmute();
           argument(id, "muted", false);
         });
-        cleanUpBufferUrl(bundleURL);
-        if (stateUrl) cleanUpBufferUrl(stateUrl);
         cleanUpGlobals(globals);
+      } else {
+        // Closed while loading
+        await ci.exit();
       }
     }
   }, [
@@ -170,7 +184,9 @@ const useDosCI = (
             );
           };
 
-          takeScreenshot(url).then(scheduleSaveState).catch(scheduleSaveState);
+          takeScreenshot(url)
+            .then(scheduleSaveState)
+            .catch(() => scheduleSaveState());
         } else {
           dosInstance?.stop();
         }
