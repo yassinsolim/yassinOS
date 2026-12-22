@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import Menu, { topLeftPosition } from "components/system/Menu";
+import Menu, { getMenuItems, topLeftPosition } from "components/system/Menu";
 import {
   Checkmark,
   ChevronRight,
@@ -20,7 +20,6 @@ import Button from "styles/common/Button";
 import Icon from "styles/common/Icon";
 import {
   DIV_BUTTON_PROPS,
-  FOCUSABLE_ELEMENT,
   PREVENT_SCROLL,
   TRANSITIONS_IN_MILLISECONDS,
 } from "utils/constants";
@@ -29,6 +28,13 @@ import { haltEvent } from "utils/functions";
 type MenuItemEntryProps = MenuItem & {
   isSubMenu: boolean;
   resetMenu: () => void;
+  restoreFocus: () => void;
+};
+
+const getItemRole = (checked?: boolean, toggle?: boolean): string => {
+  if (toggle !== undefined) return "menuitemradio";
+
+  return checked === undefined ? "menuitem" : "menuitemcheckbox";
 };
 
 const MenuItemEntry: FC<MenuItemEntryProps> = ({
@@ -41,12 +47,15 @@ const MenuItemEntry: FC<MenuItemEntryProps> = ({
   menu,
   primary,
   resetMenu,
+  restoreFocus,
   seperator,
   SvgIcon,
   toggle,
   tooltip,
 }) => {
   const entryRef = useRef<HTMLLIElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const focusSubMenuRef = useRef(false);
   const [subMenuOffset, setSubMenuOffset] = useState<Position>(topLeftPosition);
   const [showSubMenu, setShowSubMenu] = useState(false);
   const { sizes } = useTheme();
@@ -111,6 +120,48 @@ const MenuItemEntry: FC<MenuItemEntryProps> = ({
     },
     [action, menu, resetMenu]
   );
+  const focusSubMenu = useCallback(
+    () =>
+      getMenuItems(entryRef.current?.querySelector("[role=menu]"))[0]?.focus(
+        PREVENT_SCROLL
+      ),
+    []
+  );
+  const onKeyDown = useCallback<React.KeyboardEventHandler>(
+    (event) => {
+      const { key } = event;
+
+      if (!buttonRef.current?.isSameNode(event.target as Node)) {
+        // from an item of this entry's sub menu
+        if (key === "ArrowLeft") {
+          haltEvent(event);
+          buttonRef.current?.focus(PREVENT_SCROLL);
+          setShowSubMenu(false);
+        }
+      } else if (menu && ["ArrowRight", "Enter", " "].includes(key)) {
+        haltEvent(event);
+
+        if (showSubMenu) focusSubMenu();
+        else {
+          focusSubMenuRef.current = true;
+          setShowSubMenu(true);
+        }
+      } else if (key === "Enter" || key === " ") {
+        haltEvent(event);
+        // first, so an action that moves the focus has the last word
+        restoreFocus();
+        action?.();
+        resetMenu();
+      }
+    },
+    [action, focusSubMenu, menu, resetMenu, restoreFocus, showSubMenu]
+  );
+
+  useEffect(() => {
+    if (showSubMenu && focusSubMenuRef.current) focusSubMenu();
+
+    focusSubMenuRef.current = false;
+  }, [focusSubMenu, showSubMenu]);
 
   useEffect(() => {
     const menuEntryElement = entryRef.current;
@@ -118,7 +169,7 @@ const MenuItemEntry: FC<MenuItemEntryProps> = ({
     const touchListener = (event: TouchEvent): void => {
       if (showBaseMenu) {
         haltEvent(event);
-        menuEntryElement?.focus(PREVENT_SCROLL);
+        buttonRef.current?.focus(PREVENT_SCROLL);
       }
       if (menu) setShowSubMenu(true);
     };
@@ -146,20 +197,27 @@ const MenuItemEntry: FC<MenuItemEntryProps> = ({
     <li
       ref={entryRef}
       className={disabled ? "disabled" : undefined}
+      onKeyDown={onKeyDown}
+      role="none"
       title={tooltip}
-      {...FOCUSABLE_ELEMENT}
       {...(menu && subMenuEvents)}
     >
       {seperator ? (
         <hr />
       ) : (
         <Button
+          ref={buttonRef}
           aria-label={label}
           className={
             showSubMenu && (!canMouseOver || mouseOver) ? "active" : undefined
           }
           onMouseUp={triggerAction}
           {...DIV_BUTTON_PROPS}
+          aria-checked={toggle ?? checked}
+          aria-disabled={disabled}
+          aria-expanded={menu ? showSubMenu : undefined}
+          aria-haspopup={menu ? "menu" : undefined}
+          role={getItemRole(checked, toggle)}
         >
           {icon &&
             (/\p{Emoji_Presentation}/u.test(icon) ? (
@@ -181,7 +239,10 @@ const MenuItemEntry: FC<MenuItemEntryProps> = ({
         </Button>
       )}
       {showSubMenu && menu && (
-        <Menu subMenu={{ items: menu, ...subMenuOffset }} />
+        <Menu
+          restoreFocus={restoreFocus}
+          subMenu={{ items: menu, ...subMenuOffset }}
+        />
       )}
     </li>
   );
