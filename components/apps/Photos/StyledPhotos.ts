@@ -81,6 +81,11 @@ const StyledPhotos = styled.div<StyledPhotosProps>`
         }
       }
 
+      &:focus-visible {
+        outline: 2px solid ${({ theme }) => theme.colors.highlight};
+        outline-offset: -2px;
+      }
+
       &:hover {
         background-color: rgb(75 75 75 / 50%);
       }

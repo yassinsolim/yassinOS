@@ -144,6 +144,11 @@ const StyledProperties = styled.div`
         line-height: 19px;
       }
     }
+
+    &.tabs button:focus-visible {
+      outline: 2px solid rgb(0 120 215);
+      outline-offset: -2px;
+    }
   }
 `;
 

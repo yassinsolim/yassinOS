@@ -25,10 +25,8 @@ const StyledVideoPlayer = styled.div`
         opacity: 100% !important;
       }
 
-      .no-interaction {
+      &.no-interaction {
         display: none !important;
-        opacity: 0% !important;
-        pointer-events: none !important;
       }
     }
 

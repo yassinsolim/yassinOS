@@ -9,6 +9,10 @@ const gradientAnimation = css`
   content: "";
   inset: 0;
   position: absolute;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
 const StyledTransfer = styled.div`

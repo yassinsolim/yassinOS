@@ -46,6 +46,11 @@ const StyledSendMessage = styled.div`
   button {
     width: unset;
 
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.highlight};
+      outline-offset: -2px;
+    }
+
     &:disabled {
       svg {
         fill: #3a3b3c;

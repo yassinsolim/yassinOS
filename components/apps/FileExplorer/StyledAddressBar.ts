@@ -50,6 +50,11 @@ const StyledAddressBar = styled.div`
     top: 0;
     width: 24px;
 
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.highlight};
+      outline-offset: -2px;
+    }
+
     &:hover {
       background-color: rgb(27 41 49);
       border: 1px solid rgb(34 114 153);
