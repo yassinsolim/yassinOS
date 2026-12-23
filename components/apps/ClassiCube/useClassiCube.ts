@@ -50,7 +50,7 @@ const useClassiCube = ({
   const [contentWindow, setContentWindow] = useState<Window>();
 
   useEffect(() => {
-    setTimeout(() => {
+    const resizeTimer = window.setTimeout(() => {
       let currentSize = size;
 
       if (!currentSize && componentWindow) {
@@ -67,6 +67,8 @@ const useClassiCube = ({
         contentWindow?.CCModule.OnResize?.();
       }
     }, TRANSITIONS_IN_MILLISECONDS.WINDOW);
+
+    return () => window.clearTimeout(resizeTimer);
     // eslint-disable-next-line react-hooks-addons/no-unused-deps
   }, [
     componentWindow,

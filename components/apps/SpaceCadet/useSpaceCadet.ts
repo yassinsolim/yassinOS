@@ -25,11 +25,10 @@ const useSpaceCadet = ({
   const [contentWindow, setContentWindow] = useState<Window>();
 
   useEffect(() => {
-    if (loading) {
-      const newContentWindow = getContentWindow?.();
+    const newContentWindow = loading ? getContentWindow?.() : undefined;
+    let loadTimer = 0;
 
-      if (!newContentWindow) return;
-
+    if (newContentWindow) {
       const canvas = newContentWindow?.document.querySelector(
         "canvas"
       ) as HTMLCanvasElement;
@@ -53,13 +52,15 @@ const useSpaceCadet = ({
         canvas.style.height = `${height}px`;
         canvas.style.width = `${width}px`;
 
-        setTimeout(
+        loadTimer = window.setTimeout(
           () =>
             loadFiles(libs, undefined, undefined, undefined, newContentWindow),
           TRANSITIONS_IN_MILLISECONDS.WINDOW
         );
       }
     }
+
+    return () => window.clearTimeout(loadTimer);
   }, [getContentWindow, id, libs, loading, mountEmFs, setLoading]);
 
   useEffect(
