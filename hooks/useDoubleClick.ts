@@ -7,49 +7,40 @@ const useDoubleClick = (
   handler: React.MouseEventHandler,
   singleClick = false
 ): { onClick: React.MouseEventHandler } => {
-  const timer = useRef(0);
-  const moveCount = useRef(0);
+  const forgetFirstClick = useRef<() => void>(undefined);
   const onClick: React.MouseEventHandler = useCallback(
     (event) => {
       const runHandler = (): void => {
         event.stopPropagation();
         handler(event);
       };
-      const clearTimer = (): void => {
-        if (timer.current) {
-          clearTimeout(timer.current);
-          timer.current = 0;
-        }
-      };
-      const clearWhenPointerMoved = (): void => {
-        if (moveCount.current >= MAX_MOVES) {
-          clearTimer();
-        }
-
-        if (timer.current === 0) {
-          event.target.removeEventListener(
-            "pointermove",
-            clearWhenPointerMoved
-          );
-          moveCount.current = 0;
-        } else {
-          moveCount.current += 1;
-        }
-      };
 
       if (singleClick) {
         runHandler();
-      } else if (timer.current === 0) {
-        timer.current = window.setTimeout(
-          clearTimer,
+      } else if (forgetFirstClick.current) {
+        forgetFirstClick.current();
+        runHandler();
+      } else {
+        const { target } = event;
+        let moveCount = 0;
+        let timer = 0;
+        const onPointerMove = (): void => {
+          if (moveCount >= MAX_MOVES) forgetFirstClick.current?.();
+          else moveCount += 1;
+        };
+
+        forgetFirstClick.current = () => {
+          clearTimeout(timer);
+          target.removeEventListener("pointermove", onPointerMove);
+          forgetFirstClick.current = undefined;
+        };
+        timer = window.setTimeout(
+          forgetFirstClick.current,
           TRANSITIONS_IN_MILLISECONDS.DOUBLE_CLICK
         );
-        event.target.addEventListener("pointermove", clearWhenPointerMoved, {
+        target.addEventListener("pointermove", onPointerMove, {
           passive: true,
         });
-      } else {
-        clearTimer();
-        runHandler();
       }
     },
     [handler, singleClick]

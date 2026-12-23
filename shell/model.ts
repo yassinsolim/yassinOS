@@ -83,7 +83,7 @@ export const openProcess = (
     windowId: `window:${processId}`,
     x: 48 + state.windows.length * 24,
     y: 48 + state.windows.length * 24,
-    z: state.windows.length + 1,
+    z: Math.max(0, ...state.windows.map((entry) => entry.z)) + 1,
   };
 
   return {

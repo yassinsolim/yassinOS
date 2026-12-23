@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   checkStreamApp,
   checkStreamHost,
@@ -8,6 +8,7 @@ import {
   type NativeBridgeView,
 } from "shell/nativeBridge";
 import NextDesktop from "shell/next/NextDesktop";
+import { openLabTab } from "shell/next/openLabTab";
 import SessionPicker from "shell/next/SessionPicker";
 import { useParentSession } from "shell/next/useParentSession";
 import { useSessionPrefs } from "shell/next/useSessionPrefs";
@@ -24,18 +25,16 @@ import {
   SHELL_HANDLERS,
   type SessionAttempt,
   type SessionKind,
-  type SessionPreferences,
 } from "shell/session";
-
-const openLabTab = (href: string): boolean =>
-  Boolean(window.open(href, "_blank", "noopener,noreferrer"));
 
 const NextShell = (): React.ReactElement => {
   const { prefs, save } = useSessionPrefs();
   const [route, setRoute] = useState<"local" | "picker">("picker");
   const [attempt, setAttempt] = useState<SessionAttempt>({ name: "idle" });
-  const [labDraft, setLabDraft] = useState("");
-  const [streamDraft, setStreamDraft] = useState("");
+  const [labEdit, setLabEdit] = useState<string>();
+  const [streamEdit, setStreamEdit] = useState<string>();
+  const labDraft = labEdit ?? prefs.labEndpoint;
+  const streamDraft = streamEdit ?? prefs.streamHandler;
   const [nativeView, setNativeView] = useState<NativeBridgeView>();
   const [nativeDraft, setNativeDraft] = useState({
     app: "",
@@ -45,6 +44,7 @@ const NextShell = (): React.ReactElement => {
   const [nativePreview, setNativePreview] = useState("");
   const [promptSave, setPromptSave] = useState(false);
   const { bridge, pinnedOrigin, report } = useParentSession();
+  const shownReport = useRef<typeof report>(undefined);
   const liveViews = useMemo(
     () =>
       describeProviders({
@@ -102,12 +102,9 @@ const NextShell = (): React.ReactElement => {
   }, []);
 
   useEffect(() => {
-    setLabDraft(prefs.labEndpoint);
-    setStreamDraft(prefs.streamHandler);
-  }, [prefs]);
+    if (!report || route === "local" || shownReport.current === report) return;
 
-  useEffect(() => {
-    if (!report || route === "local") return;
+    shownReport.current = report;
 
     if (report.status === "resumed") {
       setAttempt({ name: "resumed", providerId: report.provider });
@@ -121,16 +118,12 @@ const NextShell = (): React.ReactElement => {
     });
   }, [report, route]);
 
-  const remember = (next: SessionPreferences): void => {
-    save(next);
-  };
-
   const openLocal = (): void => {
     const url = new URL(window.location.href);
 
     url.searchParams.set("session", "local");
     window.history.replaceState({}, "", url);
-    remember({ ...prefs, providerId: "local" });
+    save({ providerId: "local" });
     setRoute(reduceShellRoute(route, "open-local"));
   };
 
@@ -331,18 +324,20 @@ const NextShell = (): React.ReactElement => {
       onConfirm={() => {
         if (attempt.name === "confirm") runHandoff(attempt.providerId);
       }}
-      onLabDraft={setLabDraft}
+      onLabDraft={setLabEdit}
       onOpen={onOpen}
       onRetry={() => {
         if (attempt.name === "error") runHandoff(attempt.providerId);
       }}
       onSaveLab={() => {
-        remember({ ...prefs, labEndpoint: labDraft.trim() });
+        save({ labEndpoint: labDraft.trim() });
+        setLabEdit(undefined);
       }}
       onSaveStream={() => {
-        remember({ ...prefs, streamHandler: streamDraft.trim() });
+        save({ streamHandler: streamDraft.trim() });
+        setStreamEdit(undefined);
       }}
-      onStreamDraft={setStreamDraft}
+      onStreamDraft={setStreamEdit}
       streamDraft={streamDraft}
       views={liveViews}
     />
