@@ -123,7 +123,7 @@ pub fn validate_host(host: &str) -> Result<(), String> {
 }
 
 pub fn validate_app(app: &str) -> Result<(), String> {
-    if app.is_empty() || app.len() > 64 {
+    if app.trim().is_empty() || app.len() > 64 {
         return Err("Enter an app name.".into());
     }
     if app.starts_with('-') || app.split_whitespace().any(|part| part.starts_with('-')) {
@@ -230,8 +230,8 @@ pub fn target_to_json(target: &StreamTarget) -> Result<String, String> {
 }
 
 pub fn save_target(dir: &Path, target: &StreamTarget) -> Result<(), String> {
-    fs::create_dir_all(dir).map_err(|_| "could not save the target".to_string())?;
     let json = target_to_json(target)?;
+    fs::create_dir_all(dir).map_err(|_| "could not save the target".to_string())?;
     fs::write(dir.join(CONFIG_FILE), json).map_err(|_| "could not save the target".to_string())
 }
 
@@ -253,6 +253,10 @@ pub fn navigation_allowed(url: &str) -> bool {
             let Some(after) = rest.strip_prefix("localhost") else {
                 return false;
             };
+            // the host ends here, so "localhostindex.html" is another host
+            if !after.is_empty() && !after.starts_with(['/', '?', '#']) {
+                return false;
+            }
             after
         }
         "http" | "https" => {
@@ -319,6 +323,8 @@ mod tests {
         assert!(validate_app("Game --quit-after").is_err());
         assert!(validate_app("bad\u{0001}name").is_err());
         assert!(validate_app("$(whoami)").is_err());
+        assert!(validate_app("").is_err());
+        assert!(validate_app("   ").is_err());
     }
 
     #[test]
@@ -377,6 +383,23 @@ mod tests {
     }
 
     #[test]
+    fn a_rejected_target_leaves_no_directory() {
+        let dir = std::env::temp_dir().join(format!("yos-bridge-rejected-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let target = StreamTarget {
+            app: "Desktop".into(),
+            host: "-help".into(),
+            host_label: String::new(),
+            version: CONFIG_VERSION,
+        };
+        let saved = save_target(&dir, &target);
+        let created = dir.exists();
+        let _ = fs::remove_dir_all(&dir);
+        assert!(saved.is_err());
+        assert!(!created);
+    }
+
+    #[test]
     fn navigation_stays_on_the_bundled_page() {
         assert!(navigation_allowed("https://tauri.localhost/index.html"));
         assert!(navigation_allowed("http://tauri.localhost/bridge.js"));
@@ -390,23 +413,40 @@ mod tests {
     }
 
     #[test]
+    fn navigation_needs_the_whole_custom_scheme_host() {
+        assert!(navigation_allowed("tauri://localhost"));
+        assert!(navigation_allowed("tauri://localhost/"));
+        assert!(navigation_allowed("tauri://localhost?from=tray"));
+        assert!(navigation_allowed("asset://localhost/index.html#top"));
+        assert!(!navigation_allowed("tauri://localhostindex.html"));
+        assert!(!navigation_allowed("tauri://localhostbridge.js/"));
+        assert!(!navigation_allowed("asset://localhostindex.html?x=1"));
+        assert!(!navigation_allowed("tauri://localhost.example/index.html"));
+    }
+
+    #[test]
     fn lab_launcher_is_not_implemented() {
         assert_eq!(lab_native(), LabNative::NotImplemented);
     }
 
     #[test]
     fn spawn_rejects_flags_and_can_run_a_fixed_program() {
+        let program = if cfg!(windows) {
+            PathBuf::from("C:\\Windows\\System32\\hostname.exe")
+        } else {
+            PathBuf::from("/usr/bin/true")
+        };
         let rejected = LaunchPlan {
-            program: PathBuf::from("/usr/bin/true"),
+            program: program.clone(),
             args: vec!["-n".into()],
         };
         assert!(spawn_plan(&rejected).is_err());
 
         let plan = LaunchPlan {
-            program: PathBuf::from("/usr/bin/true"),
+            program,
             args: Vec::new(),
         };
-        let mut child = spawn_plan(&plan).expect("spawn true");
+        let mut child = spawn_plan(&plan).expect("spawn a fixed program");
         let status = child.wait().expect("wait");
         assert!(status.success());
     }

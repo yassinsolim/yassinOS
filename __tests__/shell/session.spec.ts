@@ -7,6 +7,8 @@ import {
   HANDOFF_FAILED,
   LAB_DISABLED,
   LAB_READY,
+  LAB_TOO_LONG,
+  MAX_ENDPOINT_LENGTH,
   PARENT_LAUNCH_REFUSED,
   POPUP_BLOCKED,
   SHELL_HANDLERS,
@@ -157,6 +159,29 @@ describe("session preferences", () => {
     expect(decodePreferences(new Uint8Array([123]))).toEqual(
       emptyPreferences()
     );
+  });
+
+  test("refuses an address that is too long once it is encoded", () => {
+    const typed = `https://lab.example/${"é".repeat(400)}`;
+
+    expect(typed.length).toBeLessThan(MAX_ENDPOINT_LENGTH);
+    expect(validateLabEndpoint(typed)).toEqual({ error: LAB_TOO_LONG });
+    expect(
+      describeProviders({ ...quiet, labEndpoint: typed }).find(
+        (entry) => entry.id === "lab"
+      )
+    ).toMatchObject({ enabled: false, reason: LAB_TOO_LONG });
+  });
+
+  test("keeps every address it accepts across a reload", () => {
+    const typed = `https://lab.example/${"é".repeat(300)}`;
+    const checked = validateLabEndpoint(typed);
+    const decoded = decodePreferences(
+      encodePreferences({ ...emptyPreferences(), labEndpoint: typed })
+    );
+
+    expect(checked).toEqual({ href: decoded.labEndpoint });
+    expect(decoded.labEndpoint).toHaveLength(1820);
   });
 });
 

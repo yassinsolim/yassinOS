@@ -31,6 +31,7 @@ export const STREAM_READY =
   "A handoff is available. This page does not speak GameStream.";
 export const LAB_DISABLED = "No lab machine is configured.";
 export const LAB_READY = "Opens the HTTPS page you saved, after you confirm.";
+export const LAB_TOO_LONG = "That address is too long.";
 export const LAB_BRIDGE_READY =
   "The framing page offered a lab handoff. This page does not open SSH.";
 export const GESTURE_REQUIRED = "Use a button in this page before leaving it.";
@@ -130,9 +131,7 @@ export const validateLabEndpoint = (
   const trimmed = input.trim();
 
   if (!trimmed) return { error: LAB_DISABLED };
-  if (trimmed.length > MAX_ENDPOINT_LENGTH) {
-    return { error: "That address is too long." };
-  }
+  if (trimmed.length > MAX_ENDPOINT_LENGTH) return { error: LAB_TOO_LONG };
 
   let url: URL;
 
@@ -158,7 +157,12 @@ export const validateLabEndpoint = (
 
   if (secret) return { error: "Don't put a secret in the address." };
 
-  return { href: `${url.origin}${url.pathname}${url.search}` };
+  const href = `${url.origin}${url.pathname}${url.search}`;
+
+  // percent-encoding can grow the address past what decodePreferences accepts
+  if (href.length > MAX_ENDPOINT_LENGTH) return { error: LAB_TOO_LONG };
+
+  return { href };
 };
 
 export const encodePreferences = (
