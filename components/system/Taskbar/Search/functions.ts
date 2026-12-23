@@ -111,15 +111,11 @@ export const fileType = (
   isYTUrl: boolean,
   isAppShortcut: boolean,
   isNostrUrl: boolean
-): string =>
-  isNostrUrl
-    ? "Nostr URI"
-    : isAppShortcut
-      ? "App"
-      : isYTUrl
-        ? "YouTube Video"
-        : stats?.isDirectory()
-          ? "File folder"
-          : extension
-            ? getFileType(extension)
-            : "File";
+): string => {
+  if (isNostrUrl) return "Nostr URI";
+  if (isAppShortcut) return "App";
+  if (isYTUrl) return "YouTube Video";
+  if (stats?.isDirectory()) return "File folder";
+
+  return extension ? getFileType(extension) : "File";
+};
