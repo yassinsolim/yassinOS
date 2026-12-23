@@ -20,7 +20,7 @@ const HOST_SOURCE = [
   "let workerUrl = '';",
   "let pending = '';",
   "const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
-  "const send = (message) => parent.postMessage(Object.assign({ protocol: 1 }, message), parent.origin);",
+  "const send = (message) => parent.postMessage(Object.assign({ protocol: 1 }, message), config.parentOrigin);",
   "const stopWorker = () => {",
   "  if (worker) worker.terminate();",
   "  worker = undefined;",
@@ -90,12 +90,14 @@ const HOST_SOURCE = [
   "    }",
   "  } else if (data.type === 'shell:pause') {",
   "    paused = true;",
+  "    pending = '';",
   "    cancelAnimationFrame(frame);",
   "    stopWorker();",
   "    out.textContent = 'Paused.';",
   "  } else if (data.type === 'shell:resume') {",
   "    paused = false;",
-  "    if (config.entry === 'dom' && granted.indexOf(config.capability) !== -1) startFrames();",
+  "    if (config.entry === 'worker') out.textContent = config.intro;",
+  "    else if (granted.indexOf(config.capability) !== -1) startFrames();",
   "  } else if (data.type === 'shell:result' && data.ok && data.id === pending) {",
   "    if (config.entry === 'dom') startFrames();",
   "    else if (Array.isArray(data.module)) runWorker(data.module);",
@@ -120,7 +122,7 @@ const FILES_SOURCE = [
   "const textInput = document.getElementById('text');",
   "let paused = false;",
   "let pending = '';",
-  "const send = (message) => parent.postMessage(Object.assign({ protocol: 1 }, message), parent.origin);",
+  "const send = (message) => parent.postMessage(Object.assign({ protocol: 1 }, message), config.parentOrigin);",
   "const ask = (capability, body) => {",
   "  if (paused) return;",
   "  pending = 'f-' + Date.now();",
@@ -167,6 +169,7 @@ const filesDocument = (manifest: AppManifest): string => {
   const config = JSON.stringify({
     appId: manifest.appId,
     capabilities: manifest.capabilities,
+    parentOrigin: window.location.origin,
     title: manifest.title,
   }).replaceAll("<", String.raw`\u003c`);
 
@@ -188,13 +191,21 @@ const filesDocument = (manifest: AppManifest): string => {
   </body></html>`;
 };
 
+// The guest has an opaque origin, so reading parent.origin throws there.
+// Its config carries the address instead.
 export const guestDocument = (manifest: AppManifest): string => {
   if (manifest.capabilities.includes("files")) return filesDocument(manifest);
 
+  const intro =
+    manifest.entry === "worker"
+      ? "Run a short Wasm loop in this sandbox."
+      : "Asking for the frame timer.";
   const config = JSON.stringify({
     appId: manifest.appId,
     capability: manifest.capabilities[0] ?? "",
     entry: manifest.entry,
+    intro,
+    parentOrigin: window.location.origin,
     title: manifest.title,
     workerSource: WASM_WORKER_SOURCE,
   }).replaceAll("<", String.raw`\u003c`);
@@ -206,7 +217,7 @@ export const guestDocument = (manifest: AppManifest): string => {
     #meter{display:block;height:100%;width:4%;background:#e8ff6a}
     @media (prefers-reduced-motion: reduce){#meter{transition:none;animation:none}}
   </style></head><body>
-    <p id="out">${manifest.entry === "worker" ? "Run a short Wasm loop in this sandbox." : "Asking for the frame timer."}</p>
+    <p id="out">${intro}</p>
     <div id="track" aria-hidden="true"><span id="meter"></span></div>
     <button id="run" type="button" hidden>Run</button>
     <script type="application/json" id="config">${config}</script>
