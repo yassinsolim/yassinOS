@@ -169,6 +169,7 @@ const GamePorts: FC<ComponentProcessProps> = ({ id }) => {
                   {note && <p className="note">{note}</p>}
                   <div className="links">
                     <button
+                      aria-label={`Releases for ${name}`}
                       className="text-button"
                       onClick={() => openExternal(`${repo}/releases`)}
                       type="button"
@@ -176,6 +177,7 @@ const GamePorts: FC<ComponentProcessProps> = ({ id }) => {
                       Releases ↗
                     </button>
                     <button
+                      aria-label={`Code for ${name}`}
                       className="text-button"
                       onClick={() => openExternal(repo)}
                       type="button"

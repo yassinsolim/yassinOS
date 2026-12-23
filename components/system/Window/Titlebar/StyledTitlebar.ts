@@ -125,6 +125,11 @@ const StyledTitlebar = styled.header<StyledTitlebarProps>`
       }
     }
   }
+
+  *:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.highlight};
+    outline-offset: -2px;
+  }
 `;
 
 export default StyledTitlebar;

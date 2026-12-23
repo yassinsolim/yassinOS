@@ -189,7 +189,7 @@ export const clickTaskbar = async (
   const { height = 0, width = 0 } =
     (await taskEntriesSelector.boundingBox()) || {};
 
-  taskEntriesSelector.click({
+  await taskEntriesSelector.click({
     button: right ? "right" : undefined,
     position: { x: width / 2, y: height / 2 },
   });
@@ -223,7 +223,7 @@ export const dragDesktopEntryToFileExplorer = async (
   const { height = 0, width = 0 } =
     (await page.locator(FILE_EXPLORER_SELECTOR).boundingBox()) || {};
 
-  page
+  await page
     .locator(DESKTOP_ENTRIES_SELECTOR)
     .getByLabel(label)
     .dragTo(page.locator(FILE_EXPLORER_SELECTOR), {

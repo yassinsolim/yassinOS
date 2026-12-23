@@ -4,7 +4,7 @@ const StyledStatusBar = styled.footer`
   background-color: rgb(25 25 25);
   border-top: 1px solid rgb(19 19 19);
   bottom: 0;
-  color: rgb(108 103 106);
+  color: rgb(145 140 143);
   display: flex;
   font-size: 16px;
   height: 30px;
@@ -36,13 +36,18 @@ const StyledStatusBar = styled.footer`
         font-size: inherit;
         padding: 4px 8px;
 
+        &:focus-visible {
+          outline: 2px solid ${({ theme }) => theme.colors.highlight};
+          outline-offset: -2px;
+        }
+
         &.pretty {
           position: relative;
           top: -2px;
         }
 
         svg {
-          fill: rgb(108 103 106);
+          fill: currentColor;
           height: 16px;
           width: 16px;
         }
