@@ -11,6 +11,25 @@ type ProfileProps = {
   userName?: string;
 };
 
+// The menu opens at the pointer, so a key press opens it from the picture
+const pressWithKeyboard = (event: React.KeyboardEvent<HTMLElement>): void => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+
+  event.preventDefault();
+
+  const { currentTarget } = event;
+  const { bottom, left } = currentTarget.getBoundingClientRect();
+
+  currentTarget.dispatchEvent(
+    new MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+      clientX: left,
+      clientY: bottom,
+    })
+  );
+};
+
 const Profile: FC<ProfileProps> = ({
   children,
   nip05,
@@ -24,8 +43,14 @@ const Profile: FC<ProfileProps> = ({
 
   return (
     <StyledProfile $clickable={Boolean(onMouseDown)}>
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-      <div onMouseDown={onMouseDown}>
+      <div
+        aria-haspopup={onMouseDown && "menu"}
+        aria-label={onMouseDown && `${userName} options`}
+        onKeyDown={onMouseDown && pressWithKeyboard}
+        onMouseDown={onMouseDown}
+        role={onMouseDown && "button"}
+        tabIndex={onMouseDown && 0}
+      >
         {picture && (
           <img
             alt={userName}

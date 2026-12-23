@@ -9,6 +9,12 @@ const StyledProfile = styled.figure<StyledProfileProps>`
     cursor: ${({ $clickable }) => ($clickable ? "pointer" : "default")};
     position: relative;
 
+    &:focus-visible {
+      border-radius: 50%;
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
     > img,
     > svg {
       cursor: inherit;
