@@ -55,7 +55,7 @@ export const ytQualitySizeMap: Record<YouTubePlayerQuality, [number, number]> =
     hd1440: HD1440,
     hd2160: HD2160,
     hd720: HD720,
-    highres: LARGE,
+    highres: HD2160,
     large: LARGE,
     medium: MEDIUM,
     small: SMALL,

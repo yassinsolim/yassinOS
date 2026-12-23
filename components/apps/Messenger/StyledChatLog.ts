@@ -28,7 +28,7 @@ const StyledChatLog = styled.ol`
     }
 
     &.sent {
-      background-color: #0084ff;
+      background-color: #0074e4;
       margin-left: 65px;
       margin-right: 20px;
     }
