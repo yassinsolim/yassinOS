@@ -77,7 +77,11 @@ const CODE_REPLACEMENTS = [
   [/<noscript (.*)><\/noscript>/, ""],
   [
     /<style[^<>]*>[^<]*/,
-    (style) => style.replace(/(?:-ms-[^:;{}]+|[^:;{}]+:-ms-)[^;{}]+;/g, ""),
+    // Drops declarations with an `-ms-` property or value
+    (style) =>
+      style.replace(/[^;{}]+;?/g, (part) =>
+        part.endsWith(";") && /^(?:[^:]+:)?-ms-/.test(part) ? "" : part
+      ),
   ],
   [
     /<script defer src=\/_next\/static\/chunks\/polyfills-[a-zA-Z0-9-_]+.js nomodule=""><\/script>/,
