@@ -158,29 +158,36 @@ const useDraggableEntries = (
 
         focusEntry(file);
 
-        const singleFile = focusedEntries.length <= 1;
+        // Ctrl+dragging a focused entry blurs it on mousedown, so it has to be
+        // added back or the drag would leave out the file under the pointer.
+        const draggedEntries = focusedEntries.includes(file)
+          ? focusedEntries
+          : [...focusedEntries, file];
 
         event.nativeEvent.dataTransfer?.setData(
           "application/json",
           JSON.stringify(
-            singleFile
-              ? [join(entryUrl, file)]
-              : focusedEntries.map((entryFile) => join(entryUrl, entryFile))
+            draggedEntries.map((entryFile) => join(entryUrl, entryFile))
           )
         );
 
-        if (singleFile) {
+        if (draggedEntries.length === 1) {
+          const urlPath = join(entryUrl, file)
+            .split("/")
+            .map((name) => encodeURIComponent(name))
+            .join("/");
+
           event.nativeEvent.dataTransfer?.setData(
             "DownloadURL",
             `${getMimeType(file) || "application/octet-stream"}:${file}:${
               window.location.origin
-            }${encodeURI(join(entryUrl, file))}`
+            }${urlPath}`
           );
         }
 
         if (
           dragImageRef.current &&
-          shouldCaptureDragImage(focusedEntries.length, isDesktop)
+          shouldCaptureDragImage(draggedEntries.length, isDesktop)
         ) {
           if (!adjustedCaptureOffsetRef.current) {
             adjustedCaptureOffsetRef.current = true;
@@ -213,7 +220,7 @@ const useDraggableEntries = (
 
         if (allowMoving) {
           dragPositionRef.current = shouldCaptureDragImage(
-            focusedEntries.length,
+            draggedEntries.length,
             isDesktop
           )
             ? {
