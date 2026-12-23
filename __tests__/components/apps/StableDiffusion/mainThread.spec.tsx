@@ -29,7 +29,7 @@ describe("stable diffusion without OffscreenCanvas", () => {
   const getButton = (): HTMLButtonElement =>
     container.querySelector("button") as HTMLButtonElement;
   const getStatus = (): string | undefined =>
-    container.querySelector("[role='status']")?.textContent || undefined;
+    container.querySelector(".status")?.textContent || undefined;
 
   beforeEach(async () => {
     mockRun.mockReset();

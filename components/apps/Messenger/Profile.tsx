@@ -2,32 +2,14 @@ import { memo, useState } from "react";
 import { Avatar, Verified } from "components/apps/Messenger/Icons";
 import StyledProfile from "components/apps/Messenger/StyledProfile";
 import { useNip05Domain } from "components/apps/Messenger/hooks";
+import { type ContextMenuCapture } from "contexts/menu/useMenuContextState";
 
 type ProfileProps = {
   nip05?: string;
-  onMouseDown?: () => void;
+  onMouseDown?: ContextMenuCapture["onContextMenuCapture"];
   picture?: string;
   pubkey?: string;
   userName?: string;
-};
-
-// The menu opens at the pointer, so a key press opens it from the picture
-const pressWithKeyboard = (event: React.KeyboardEvent<HTMLElement>): void => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-
-  event.preventDefault();
-
-  const { currentTarget } = event;
-  const { bottom, left } = currentTarget.getBoundingClientRect();
-
-  currentTarget.dispatchEvent(
-    new MouseEvent("mousedown", {
-      bubbles: true,
-      cancelable: true,
-      clientX: left,
-      clientY: bottom,
-    })
-  );
 };
 
 const Profile: FC<ProfileProps> = ({
@@ -40,36 +22,46 @@ const Profile: FC<ProfileProps> = ({
 }) => {
   const verifiedDomain = useNip05Domain(nip05, pubkey);
   const [loadedImage, setLoadedImage] = useState("");
+  const pictureContent = (
+    <>
+      {picture && (
+        <img
+          alt={userName}
+          onLoad={() => setLoadedImage(picture)}
+          src={picture}
+          style={
+            loadedImage === picture
+              ? {}
+              : { position: "absolute", visibility: "hidden" }
+          }
+        />
+      )}
+      {(!picture || loadedImage !== picture) && <Avatar />}
+      {verifiedDomain && (
+        <div className="verified" title={verifiedDomain}>
+          <Verified />
+        </div>
+      )}
+    </>
+  );
 
   return (
-    <StyledProfile $clickable={Boolean(onMouseDown)}>
-      <div
-        aria-haspopup={onMouseDown && "menu"}
-        aria-label={onMouseDown && `${userName} options`}
-        onKeyDown={onMouseDown && pressWithKeyboard}
-        onMouseDown={onMouseDown}
-        role={onMouseDown && "button"}
-        tabIndex={onMouseDown && 0}
-      >
-        {picture && (
-          <img
-            alt={userName}
-            onLoad={() => setLoadedImage(picture)}
-            src={picture}
-            style={
-              loadedImage === picture
-                ? {}
-                : { position: "absolute", visibility: "hidden" }
-            }
-          />
-        )}
-        {(!picture || loadedImage !== picture) && <Avatar />}
-        {verifiedDomain && (
-          <div className="verified" title={verifiedDomain}>
-            <Verified />
-          </div>
-        )}
-      </div>
+    <StyledProfile>
+      {onMouseDown ? (
+        <button
+          aria-haspopup="menu"
+          aria-label={`${userName} options`}
+          onClick={({ currentTarget }) =>
+            // On mouse down, the click which follows would close the menu
+            onMouseDown(undefined, currentTarget.getBoundingClientRect())
+          }
+          type="button"
+        >
+          {pictureContent}
+        </button>
+      ) : (
+        <div>{pictureContent}</div>
+      )}
       <figcaption>
         <span>{userName}</span>
         {children}

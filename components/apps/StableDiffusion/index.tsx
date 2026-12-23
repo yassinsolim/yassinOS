@@ -126,11 +126,7 @@ const StableDiffusion: FC<ComponentProcessProps> = () => {
           onContextMenuCapture={onContextMenuCapture}
           width={512}
         />
-        {status && (
-          <div className="status" role="status">
-            {status}
-          </div>
-        )}
+        {status && <output className="status">{status}</output>}
       </div>
     </StyledStableDiffusion>
   );

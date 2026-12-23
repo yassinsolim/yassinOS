@@ -1,19 +1,9 @@
 import styled from "styled-components";
 
-type StyledProfileProps = {
-  $clickable?: boolean;
-};
-
-const StyledProfile = styled.figure<StyledProfileProps>`
+const StyledProfile = styled.figure`
+  > button,
   > div {
-    cursor: ${({ $clickable }) => ($clickable ? "pointer" : "default")};
     position: relative;
-
-    &:focus-visible {
-      border-radius: 50%;
-      outline: 2px solid #fff;
-      outline-offset: 2px;
-    }
 
     > img,
     > svg {
@@ -42,6 +32,23 @@ const StyledProfile = styled.figure<StyledProfileProps>`
         }
       }
     }
+  }
+
+  > button {
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+
+    &:focus-visible {
+      border-radius: 50%;
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+
+  > div {
+    cursor: default;
   }
 `;
 
