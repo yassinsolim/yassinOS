@@ -44,7 +44,7 @@ const getCommitHash = () => {
 
   if (!commit) {
     commit =
-      process.env.npm_package_gitHead?.slice(0, COMMIT_HASH_LENGTH - 1) ||
+      process.env.npm_package_gitHead?.slice(0, COMMIT_HASH_LENGTH) ||
       new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
         .toISOString()
         .slice(0, 10);
@@ -73,50 +73,65 @@ const getRepoUrl = () => {
   return url;
 };
 
-const CODE_REPLACE_FUNCTIONS = [
-  (html) => html.replace(/<noscript (.*)><\/noscript>/, ""),
-  (html) => {
-    const [style] = html.match(/<style[\s\S]+>[\s\S]+<\/style>/);
-
-    return html.replace(
-      style,
-      style.replace(/(?:-ms-[^:;{}]+|[^:;{}]+:-ms-)[^;{}]+;/g, "")
-    );
-  },
-  (html) =>
-    html.replace(
-      /<script defer src=\/_next\/static\/chunks\/polyfills-[a-zA-Z0-9-_]+.js nomodule=""><\/script>/,
-      ""
-    ),
-  (html) =>
-    html.replace(
-      /<script id=__NEXT_DATA__ type=application\/json>(.*)<\/script>/,
-      `<script id=__NEXT_DATA__ type=application/json>{"buildId":"${getCommitHash() || Date.now()}","page":"/","props":{}}</script>`
-    ),
+const CODE_REPLACEMENTS = [
+  [/<noscript (.*)><\/noscript>/, ""],
+  [
+    /<style[\s\S]+>[\s\S]+<\/style>/,
+    (style) => style.replace(/(?:-ms-[^:;{}]+|[^:;{}]+:-ms-)[^;{}]+;/g, ""),
+  ],
+  [
+    /<script defer src=\/_next\/static\/chunks\/polyfills-[a-zA-Z0-9-_]+.js nomodule=""><\/script>/,
+    "",
+  ],
+  [
+    /<script id=__NEXT_DATA__ type=application\/json>(.*)<\/script>/,
+    // The client boots the route named by `page`, so each file keeps its own
+    (_match, nextData) =>
+      `<script id=__NEXT_DATA__ type=application/json>${JSON.stringify({
+        buildId: getCommitHash(),
+        page: JSON.parse(nextData).page,
+        props: {},
+      })}</script>`,
+  ],
 ];
 
-readdirSync(OUT_PATH).forEach(async (entry) => {
-  if (extname(entry).toLowerCase() === ".html") {
-    const fullPath = join(OUT_PATH, entry);
-    const html = readFileSync(fullPath);
-    let minifiedHtml = await minify(html.toString(), HTML_MINIFIER_CONFIG);
+const minifyHtmlFiles = async (outPath) => {
+  const matchedPatterns = new Set();
+  const repoUrl = getRepoUrl();
+  const pages = await Promise.all(
+    readdirSync(outPath)
+      .filter((entry) => extname(entry).toLowerCase() === ".html")
+      .map(async (entry) => {
+        const fullPath = join(outPath, entry);
+        const html = await minify(
+          readFileSync(fullPath).toString(),
+          HTML_MINIFIER_CONFIG
+        );
+        const minifiedHtml = CODE_REPLACEMENTS.reduce(
+          (code, [pattern, replacement]) => {
+            if (pattern.test(code)) matchedPatterns.add(pattern);
 
-    CODE_REPLACE_FUNCTIONS.forEach((codeFunction) => {
-      const changedCode = codeFunction(minifiedHtml);
+            return code.replace(pattern, replacement);
+          },
+          html
+        );
 
-      if (minifiedHtml === changedCode) {
-        throw new Error("Code replacement failed!");
-      }
+        return [
+          fullPath,
+          repoUrl ? `<!-- ${repoUrl} -->\n${minifiedHtml}` : minifiedHtml,
+        ];
+      })
+  );
 
-      minifiedHtml = changedCode;
-    });
-
-    const repoUrl = getRepoUrl();
-
-    if (repoUrl) {
-      minifiedHtml = `<!-- ${repoUrl} -->\n${minifiedHtml}`;
-    }
-
-    writeFileSync(fullPath, minifiedHtml);
+  // Pages differ (not all have inline styles), but a pattern that matches none
+  // of them is out of date with the markup Next.js generates
+  if (CODE_REPLACEMENTS.some(([pattern]) => !matchedPatterns.has(pattern))) {
+    throw new Error("Code replacement failed!");
   }
-});
+
+  pages.forEach(([fullPath, html]) => writeFileSync(fullPath, html));
+};
+
+if (require.main === module) minifyHtmlFiles(OUT_PATH);
+
+module.exports = { minifyHtmlFiles };

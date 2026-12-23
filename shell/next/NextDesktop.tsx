@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { clampBox, nudgeBox, type Box } from "shell/geometry";
 import { APP_REGISTRY, manifestById } from "shell/manifest";
 import {
@@ -13,9 +13,16 @@ import {
   type ShellSnapshot,
 } from "shell/model";
 import styles from "shell/next/desktop.module.css";
+import { useConfirmFocus } from "shell/next/useConfirmFocus";
 import { useRoomHandshake } from "shell/next/handshake";
 import { useShellStorage } from "shell/next/useShellStorage";
 import WindowFrame from "shell/next/WindowFrame";
+
+const focusTitle = (windowId: string): void => {
+  const title = document.querySelector(`[data-shell-window="${windowId}"]`);
+
+  if (title instanceof HTMLElement) title.focus();
+};
 
 const NextDesktop = ({
   onSessions,
@@ -26,6 +33,9 @@ const NextDesktop = ({
   const [paused, setPaused] = useState(false);
   const [confirm, setConfirm] = useState<"layout" | "none" | "storage">("none");
   const surface = useRef<HTMLDivElement>(null);
+  const cancelReset = useConfirmFocus(
+    confirm === "none" ? undefined : `reset-${confirm}`
+  );
   const focusedId = shell.windows.find((entry) => entry.focused)?.windowId;
   const { resetLayout, resetStorage, store } = useShellStorage(
     paused,
@@ -36,11 +46,7 @@ const NextDesktop = ({
   useRoomHandshake(shell, setPaused);
 
   useEffect(() => {
-    if (!focusedId) return;
-
-    const title = document.querySelector(`[data-shell-window="${focusedId}"]`);
-
-    if (title instanceof HTMLElement) title.focus();
+    if (focusedId) focusTitle(focusedId);
   }, [focusedId]);
 
   const launch = (appId: string): void => {
@@ -110,10 +116,12 @@ const NextDesktop = ({
         <p className={styles.note}>
           Arrow keys move the focused window. Shift and an arrow key resizes it.
         </p>
+        {/* The keys stop React reusing a focused reset button as Confirm */}
         {confirm === "none" ? (
-          <>
+          <Fragment key="reset">
             <button
               className={styles.quiet}
+              id="reset-layout"
               onClick={() => setConfirm("layout")}
               type="button"
             >
@@ -121,20 +129,22 @@ const NextDesktop = ({
             </button>
             <button
               className={styles.quiet}
+              id="reset-storage"
               onClick={() => setConfirm("storage")}
               type="button"
             >
               Reset storage
             </button>
-          </>
+          </Fragment>
         ) : (
-          <>
-            <p className={styles.note}>
+          <Fragment key="confirm">
+            <p className={styles.note} id="reset-prompt">
               {confirm === "layout"
                 ? "Clear the saved window layout?"
                 : "Delete shell files and the saved layout?"}
             </p>
             <button
+              aria-describedby="reset-prompt"
               className={styles.quiet}
               onClick={() => {
                 const run = confirm === "layout" ? resetLayout : resetStorage;
@@ -149,13 +159,15 @@ const NextDesktop = ({
               Confirm reset
             </button>
             <button
+              ref={cancelReset}
+              aria-describedby="reset-prompt"
               className={styles.quiet}
               onClick={() => setConfirm("none")}
               type="button"
             >
               Cancel
             </button>
-          </>
+          </Fragment>
         )}
       </div>
       {shell.windows.length > 0 && (
@@ -164,13 +176,15 @@ const NextDesktop = ({
             <li key={entry.windowId}>
               <button
                 aria-pressed={!entry.minimized}
-                onClick={() =>
+                onClick={() => {
                   setShell((current) =>
                     entry.minimized
                       ? restoreWindow(current, entry.windowId)
                       : raiseWindow(current, entry.windowId)
-                  )
-                }
+                  );
+                  // already in front, so `focusedId` will not change
+                  if (entry.focused) focusTitle(entry.windowId);
+                }}
                 type="button"
               >
                 {entry.title}
