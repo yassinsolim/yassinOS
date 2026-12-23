@@ -83,7 +83,7 @@ export const emulatorCores: Record<string, Core> = {
     core: "vb",
     ext: [".vb", ".vboy"],
   },
-  WonderSwam: {
+  WonderSwan: {
     core: "ws",
     ext: [".ws", ".wsc"],
   },
