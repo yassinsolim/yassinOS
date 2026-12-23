@@ -6,28 +6,23 @@ export const latestWriter = (
   let waiting: Uint8Array | undefined;
   let writing = false;
 
-  const drain = async (): Promise<void> => {
+  const writeNext = (): void => {
+    if (writing || !waiting) return;
+
+    const bytes = waiting;
+    // a failed write leaves the current desktop on screen
+    const done = (): void => {
+      writing = false;
+      writeNext();
+    };
+
+    waiting = undefined;
     writing = true;
-
-    while (waiting) {
-      const bytes = waiting;
-
-      waiting = undefined;
-
-      try {
-        // eslint-disable-next-line no-await-in-loop
-        await write(bytes);
-      } catch {
-        // a failed write leaves the current desktop on screen
-      }
-    }
-
-    writing = false;
+    write(bytes).then(done, done);
   };
 
   return (bytes) => {
     waiting = bytes;
-
-    if (!writing) drain();
+    writeNext();
   };
 };
