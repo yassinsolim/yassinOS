@@ -8,7 +8,7 @@
   <body>
     <main>
       <h1>Stream</h1>
-      <p id="status" role="status">Checking this computer for Moonlight.</p>
+      <output id="status">Checking this computer for Moonlight.</output>
       <p id="privacy">
         This window hands off to the Moonlight app. It does not speak GameStream
         and it does not store a Sunshine password. Lab has no native launcher.
@@ -39,7 +39,7 @@
           Back
         </button>
       </p>
-      <pre id="detail" role="status"></pre>
+      <output id="detail"></output>
     </main>
     <script src="bridge.js" type="module"></script>
   </body>

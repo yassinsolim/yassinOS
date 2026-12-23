@@ -1,4 +1,4 @@
-const status = document.querySelector("#status");
+const statusLine = document.querySelector("#status");
 const detail = document.querySelector("#detail");
 const confirmRow = document.querySelector("#confirm");
 const confirmNo = document.querySelector("#confirm-no");
@@ -38,7 +38,7 @@ const explain = (error, fallback) => {
 const refresh = async () => {
   const bridge = await invoke("bridge_status");
   const lab = await invoke("lab_status");
-  status.textContent = bridge.installed
+  statusLine.textContent = bridge.installed
     ? `Moonlight: ${bridge.executable}`
     : "Moonlight is not installed on this computer.";
   saved = (await invoke("load_target")) || {};
@@ -155,5 +155,5 @@ document.querySelector("#cancel").addEventListener("click", () => {
 try {
   await refresh();
 } catch (error) {
-  status.textContent = explain(error, "The bridge did not answer.");
+  statusLine.textContent = explain(error, "The bridge did not answer.");
 }

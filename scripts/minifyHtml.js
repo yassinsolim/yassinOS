@@ -76,7 +76,7 @@ const getRepoUrl = () => {
 const CODE_REPLACEMENTS = [
   [/<noscript (.*)><\/noscript>/, ""],
   [
-    /<style[\s\S]+>[\s\S]+<\/style>/,
+    /<style[^<>]*>[^<]*/,
     (style) => style.replace(/(?:-ms-[^:;{}]+|[^:;{}]+:-ms-)[^;{}]+;/g, ""),
   ],
   [
@@ -132,6 +132,6 @@ const minifyHtmlFiles = async (outPath) => {
   pages.forEach(([fullPath, html]) => writeFileSync(fullPath, html));
 };
 
-if (require.main === module) minifyHtmlFiles(OUT_PATH);
+if (require.main === module) void minifyHtmlFiles(OUT_PATH);
 
 module.exports = { minifyHtmlFiles };

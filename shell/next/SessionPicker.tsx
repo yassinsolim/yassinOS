@@ -233,9 +233,9 @@ const SessionPicker = ({
       {attempt.name === "error" && (
         <section className={styles.choice}>
           <h2>Handoff failed</h2>
-          <p className={styles.note} id="attempt-note" role="status">
+          <output className={styles.note} id="attempt-note">
             {attempt.message}
-          </p>
+          </output>
           <p>
             <button onClick={onRetry} type="button">
               Retry
@@ -257,11 +257,11 @@ const SessionPicker = ({
           <h2>
             {attempt.name === "resumed" ? "Session resumed" : "Handed off"}
           </h2>
-          <p className={styles.note} id="attempt-note" role="status">
+          <output className={styles.note} id="attempt-note">
             {attempt.name === "resumed"
               ? "The bridge resumed this session."
               : `Waiting on the ${attempt.providerId} handoff.`}
-          </p>
+          </output>
           <button
             ref={attemptRef}
             aria-describedby="attempt-note"
