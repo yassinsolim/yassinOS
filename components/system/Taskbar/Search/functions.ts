@@ -15,7 +15,7 @@ import {
   TEXT_EDITORS,
   YT_ICON_CACHE,
 } from "utils/constants";
-import { getExtension, isYouTubeUrl } from "utils/functions";
+import { getExtension, getYouTubeUrlId, isYouTubeUrl } from "utils/functions";
 import { type RootFileSystem } from "contexts/fileSystem/useAsyncFs";
 
 export type ResultInfo = {
@@ -62,15 +62,14 @@ export const getResultInfo = async (
 
   if (signal?.aborted) return undefined;
 
-  const isYT = isYouTubeUrl(infoUrl);
   const cachedIcon = await getCachedIconUrl(
     fs,
-    join(
-      isYT ? YT_ICON_CACHE : ICON_CACHE,
-      `${
-        isYT ? new URL(infoUrl).pathname.replace("/", "") : infoUrl
-      }${ICON_CACHE_EXTENSION}`
-    )
+    isYouTubeUrl(infoUrl)
+      ? join(
+          YT_ICON_CACHE,
+          `${getYouTubeUrlId(infoUrl)}${ICON_CACHE_EXTENSION}`
+        )
+      : join(ICON_CACHE, `${infoUrl}${ICON_CACHE_EXTENSION}`)
   );
 
   return {
@@ -119,6 +118,8 @@ export const fileType = (
       ? "App"
       : isYTUrl
         ? "YouTube Video"
-        : stats?.isDirectory() || !extension
+        : stats?.isDirectory()
           ? "File folder"
-          : getFileType(extension);
+          : extension
+            ? getFileType(extension)
+            : "File";
