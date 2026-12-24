@@ -368,6 +368,114 @@ const StyledPortfolio = styled.div`
     }
   }
 
+  .reel {
+    aspect-ratio: 16 / 9;
+    background: var(--fill);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    display: block;
+    margin-bottom: 4px;
+    overflow: hidden;
+    padding: 0;
+    position: relative;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 160ms ease;
+    width: 100%;
+
+    &,
+    * {
+      cursor: pointer;
+    }
+
+    &:hover {
+      border-color: var(--line-strong);
+      box-shadow: 0 6px 18px rgb(12 12 13 / 14%);
+      transform: translateY(-1px);
+    }
+
+    &:focus-visible {
+      border-radius: 10px;
+    }
+
+    img,
+    video {
+      display: block;
+      height: 100%;
+      inset: 0;
+      object-fit: cover;
+      position: absolute;
+      width: 100%;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+
+      &:hover {
+        transform: none;
+      }
+    }
+  }
+
+  .reel-badge {
+    align-items: center;
+    background: rgb(255 255 255 / 94%);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    display: inline-flex;
+    font-size: 11.5px;
+    font-weight: 600;
+    gap: 5px;
+    line-height: 1;
+    padding: 5px 9px 5px 8px;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+
+    svg {
+      fill: currentcolor;
+      height: 9px;
+      width: 9px;
+    }
+  }
+
+  /* as wide as fits with the whole frame and its title row on screen */
+  .theater {
+    background: #fff;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgb(12 12 13 / 40%);
+    color: var(--ink);
+    margin: auto;
+    max-height: none;
+    max-width: none;
+    overflow: hidden;
+    padding: 0;
+    width: min(1120px, 94vw, (92vh - 54px) * 16 / 9);
+
+    &::backdrop {
+      background: rgb(12 12 13 / 72%);
+    }
+
+    video {
+      aspect-ratio: 16 / 9;
+      background: var(--ink);
+      display: block;
+      height: auto;
+      width: 100%;
+    }
+  }
+
+  .theater-head {
+    align-items: center;
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    padding: 12px 12px 12px 16px;
+  }
+
   .skills {
     display: flex;
     flex-direction: column;

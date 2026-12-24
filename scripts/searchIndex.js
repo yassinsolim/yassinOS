@@ -29,8 +29,12 @@ const IGNORE_PATHS = [
   "Users/Public/Icons",
   "Users/Public/Pictures/Blog",
 ];
-// served for yassin.app's room, not part of the desktop's file system
-const SKIP_PATHS = new Set([join(PUBLIC_PATH, "embed")]);
+// served for yassin.app's room and the Portfolio's videos, not part of the
+// desktop's file system
+const SKIP_PATHS = new Set([
+  join(PUBLIC_PATH, "embed"),
+  join(PUBLIC_PATH, "showcase"),
+]);
 
 const indexData = [];
 
