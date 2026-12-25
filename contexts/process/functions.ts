@@ -11,16 +11,20 @@ import { preloadLibs } from "utils/functions";
 const setProcessSettings =
   (processId: string, settings: Partial<Process>) =>
   (currentProcesses: Processes): Processes => {
-    const { ...newProcesses } = currentProcesses;
+    const currentProcess = currentProcesses[processId];
+    const isUnchanged =
+      !currentProcess ||
+      Object.entries(settings).every(([name, value]) =>
+        Object.is(currentProcess[name as keyof Process], value)
+      );
 
-    if (newProcesses[processId]) {
-      newProcesses[processId] = {
-        ...newProcesses[processId],
-        ...settings,
-      };
-    }
+    // Same object back, so React skips re-rendering every process consumer
+    if (isUnchanged) return currentProcesses;
 
-    return newProcesses;
+    return {
+      ...currentProcesses,
+      [processId]: { ...currentProcess, ...settings },
+    };
   };
 
 export const closeProcess =

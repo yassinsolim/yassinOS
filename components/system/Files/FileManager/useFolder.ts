@@ -29,7 +29,7 @@ import useSortBy, {
   type SortByOrder,
 } from "components/system/Files/FileManager/useSortBy";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import {
   BASE_ZIP_CONFIG,
@@ -159,7 +159,7 @@ const useFolder = (
 
     return () => abortController.abort();
   }, [/* effect dep */ directory]);
-  const { close, closeProcessesByUrl } = useProcesses();
+  const { close, closeProcessesByUrl } = useProcessActions();
   const statsWithShortcutInfo = useCallback(
     async (fileName: string, stats: Stats): Promise<FileStat> => {
       if (
@@ -792,8 +792,9 @@ const useFolder = (
     }),
     [addFile, directory, newPath, pasteToFolder, sortByOrder]
   );
-  const updatingFiles = useRef(false);
-  const updatingDirectory = useRef("");
+  // Signal of the in-flight refresh. An aborted one (new directory, or a
+  // StrictMode effect replay) must not block the next refresh.
+  const updatingSignalRef = useRef<AbortSignal>(undefined);
 
   useEffect(() => {
     if (directory !== currentDirectory) {
@@ -835,21 +836,21 @@ const useFolder = (
             );
           }
         }
-      } else if (
-        !updatingFiles.current ||
-        updatingDirectory.current !== directory
-      ) {
-        updatingFiles.current = true;
-        updatingDirectory.current = directory;
-        updateFiles()
-          .catch(() => {
-            // Ignore failure to refresh folder contents
-          })
-          .finally(() => {
-            if (updatingDirectory.current === directory) {
-              updatingFiles.current = false;
-            }
-          });
+      } else {
+        const { signal } = updateFilesAbortControllerRef.current;
+
+        if (updatingSignalRef.current !== signal) {
+          updatingSignalRef.current = signal;
+          updateFiles()
+            .catch(() => {
+              // Ignore failure to refresh folder contents
+            })
+            .finally(() => {
+              if (updatingSignalRef.current === signal) {
+                updatingSignalRef.current = undefined;
+              }
+            });
+        }
       }
     }
   }, [
@@ -870,15 +871,27 @@ const useFolder = (
     };
   }, [addFsWatcher, directory, removeFsWatcher, skipFsWatcher, updateFiles]);
 
-  return {
-    fileActions: {
+  const fileActions = useMemo(
+    () => ({
       archiveFiles,
       deleteLocalPath,
       downloadFiles,
       extractFiles,
       newShortcut,
       renameFile,
-    },
+    }),
+    [
+      archiveFiles,
+      deleteLocalPath,
+      downloadFiles,
+      extractFiles,
+      newShortcut,
+      renameFile,
+    ]
+  );
+
+  return {
+    fileActions,
     files: files || {},
     folderActions,
     isLoading,

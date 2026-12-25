@@ -55,11 +55,11 @@ export type SessionData = {
   windowStates: WindowStates;
 };
 
-export type SessionContextState = SessionData & {
-  foregroundId: string;
+/** Stable callbacks, so consuming them never re-renders on session changes */
+export type SessionActions = {
+  aiEnabledRef: React.RefObject<boolean>;
   prependToStack: (id: string) => void;
   removeFromStack: (id: string) => void;
-  sessionLoaded: boolean;
   setAiEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   setClockSource: React.Dispatch<React.SetStateAction<ClockSource>>;
   setCursor: React.Dispatch<React.SetStateAction<string | undefined>>;
@@ -77,6 +77,13 @@ export type SessionContextState = SessionData & {
   setViews: React.Dispatch<React.SetStateAction<Views>>;
   setWallpaper: (image: string, fit?: WallpaperFit) => void;
   setWindowStates: React.Dispatch<React.SetStateAction<WindowStates>>;
-  stackOrder: string[];
   updateRecentFiles: (url: string, pid: string, title?: string) => void;
 };
+
+export type SessionContextState = SessionData &
+  Omit<SessionActions, "aiEnabledRef"> & {
+    actions: SessionActions;
+    foregroundId: string;
+    sessionLoaded: boolean;
+    stackOrder: string[];
+  };

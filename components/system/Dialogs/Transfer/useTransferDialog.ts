@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useProcessesRef } from "hooks/useProcessesRef";
 import { PROCESS_DELIMITER, SHORTCUT_EXTENSION } from "utils/constants";
 import { getExtension } from "utils/functions";
@@ -29,7 +29,7 @@ type Dialog = {
 };
 
 const useTransferDialog = (): Dialog => {
-  const { argument, open } = useProcesses();
+  const { argument, open } = useProcessActions();
   const processesRef = useProcessesRef();
   const { readFile } = useFileSystem();
 

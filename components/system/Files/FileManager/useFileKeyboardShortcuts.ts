@@ -9,7 +9,7 @@ import {
 } from "components/system/Files/FileManager/useFolder";
 import { type FileManagerViewNames } from "components/system/Files/Views";
 import { useFileSystem } from "contexts/fileSystem";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import {
   DESKTOP_PATH,
@@ -39,7 +39,7 @@ const useFileKeyboardShortcuts = (
   setView?: (newView: FileManagerViewNames) => void
 ): KeyboardShortcutEntry => {
   const { copyEntries, deletePath, moveEntries } = useFileSystem();
-  const { open, url: changeUrl } = useProcesses();
+  const { open, url: changeUrl } = useProcessActions();
   const { openTransferDialog } = useTransferDialog();
   const { foregroundId, setIconPositions } = useSession();
 
@@ -126,7 +126,10 @@ const useFileKeyboardShortcuts = (
               break;
             case "c":
               haltEvent(event);
-              copyEntries(focusedEntries.map((entry) => join(url, entry)));
+              // Nothing selected keeps the current clipboard
+              if (focusedEntries.length > 0) {
+                copyEntries(focusedEntries.map((entry) => join(url, entry)));
+              }
               break;
             case "d":
               onDelete();
@@ -137,7 +140,9 @@ const useFileKeyboardShortcuts = (
               break;
             case "x":
               haltEvent(event);
-              moveEntries(focusedEntries.map((entry) => join(url, entry)));
+              if (focusedEntries.length > 0) {
+                moveEntries(focusedEntries.map((entry) => join(url, entry)));
+              }
               break;
             case "v":
               event.stopPropagation();

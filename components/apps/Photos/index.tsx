@@ -23,6 +23,7 @@ import {
 } from "utils/constants";
 import {
   bufferToUrl,
+  cleanUpBufferUrl,
   getExtension,
   getMimeType,
   haltEvent,
@@ -47,6 +48,13 @@ const Photos: FC<ComponentProcessProps> = ({ id }) => {
     imageContainerRef.current
   );
   const { fullscreenElement, toggleFullscreen } = useViewport();
+  // Release each photo's blob once replaced or closed
+  useEffect(() => {
+    const urls = Object.values(src);
+
+    return () => urls.forEach((objectUrl) => cleanUpBufferUrl(objectUrl));
+  }, [src]);
+
   const loadPhoto = useCallback(async (): Promise<void> => {
     let fileContents = await readFile(url);
     const ext = getExtension(url);

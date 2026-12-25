@@ -12,14 +12,14 @@ import useFile from "components/system/Files/FileEntry/useFile";
 import { type FocusEntryFunctions } from "components/system/Files/FileManager/useFocusableEntries";
 import { type FileActions } from "components/system/Files/FileManager/useFolder";
 import { useFileSystem } from "contexts/fileSystem";
-import { useMenu } from "contexts/menu";
+import { useMenuActions } from "contexts/menu";
 import {
   type ContextMenuCapture,
   type MenuItem,
 } from "contexts/menu/useMenuContextState";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import processDirectory from "contexts/process/directory";
-import { useSession } from "contexts/session";
+import { useSessionActions } from "contexts/session";
 import { useProcessesRef } from "hooks/useProcessesRef";
 import {
   AI_TITLE,
@@ -83,16 +83,16 @@ const useFileContextMenu = (
   fileManagerId?: string,
   readOnly?: boolean
 ): ContextMenuCapture => {
-  const { close, minimize, open, url: changeUrl } = useProcesses();
+  const { close, minimize, open, url: changeUrl } = useProcessActions();
   const processesRef = useProcessesRef();
   const {
-    aiEnabled,
+    aiEnabledRef,
     setCursor,
     setForegroundId,
     setIconPositions,
     setWallpaper,
     updateRecentFiles,
-  } = useSession();
+  } = useSessionActions();
   const baseName = basename(path);
   const isFocusedEntry = useMemo(
     () => focusedEntries.includes(baseName),
@@ -110,7 +110,7 @@ const useFileContextMenu = (
     unMapFs,
     updateFolder,
   } = useFileSystem();
-  const { contextMenu } = useMenu();
+  const { contextMenu } = useMenuActions();
   const hasWindowAI = useWindowAI();
   const { openTransferDialog } = useTransferDialog();
   const { onContextMenuCapture, ...contextMenuHandlers } = useMemo(
@@ -537,7 +537,8 @@ const useFileContextMenu = (
         }
 
         if (
-          (aiEnabled || (hasWindowAI && "summarizer" in window.ai)) &&
+          (aiEnabledRef.current ||
+            (hasWindowAI && "summarizer" in window.ai)) &&
           SUMMARIZABLE_FILE_EXTENSIONS.has(urlExtension)
         ) {
           const aiCommand = (command: string): void => {
@@ -677,7 +678,7 @@ const useFileContextMenu = (
         return menuItems[0] === MENU_SEPERATOR ? menuItems.slice(1) : menuItems;
       }),
     [
-      aiEnabled,
+      aiEnabledRef,
       archiveFiles,
       baseName,
       changeUrl,

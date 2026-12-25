@@ -1,4 +1,10 @@
-import { useCallback, useState } from "react";
+import {
+  useCallback,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   closeProcess,
   maximizeProcess,
@@ -17,7 +23,8 @@ import {
 } from "contexts/process/types";
 import { TRANSITIONS_IN_MILLISECONDS } from "utils/constants";
 
-type ProcessContextState = {
+/** Stable for the lifetime of the provider, so consuming it never re-renders */
+export type ProcessActions = {
   argument: (
     id: string,
     name: keyof ProcessArguments,
@@ -39,9 +46,15 @@ type ProcessContextState = {
     processArguments?: ProcessArguments,
     icon?: string
   ) => void;
-  processes: Processes;
+  /** Latest committed processes, for event handlers and effects */
+  processesRef: React.RefObject<Processes>;
   title: (id: string, newTitle: string) => void;
   url: (id: string, newUrl: string) => void;
+};
+
+type ProcessContextState = ProcessActions & {
+  actions: ProcessActions;
+  processes: Processes;
 };
 
 const useProcessContextState = (): ProcessContextState => {
@@ -127,20 +140,47 @@ const useProcessContextState = (): ProcessContextState => {
     [closeWithTransition]
   );
 
-  return {
-    argument,
-    close,
-    closeProcessesByUrl,
-    closeWithTransition,
-    icon,
-    linkElement,
-    maximize,
-    minimize,
-    open,
-    processes,
-    title,
-    url,
-  };
+  const processesRef = useRef<Processes>(Object.create(null) as Processes);
+
+  // Insertion effects run before any child's layout or passive effect
+  useInsertionEffect(() => {
+    processesRef.current = processes;
+  }, [processes]);
+
+  const actions = useMemo(
+    () => ({
+      argument,
+      close,
+      closeProcessesByUrl,
+      closeWithTransition,
+      icon,
+      linkElement,
+      maximize,
+      minimize,
+      open,
+      processesRef,
+      title,
+      url,
+    }),
+    [
+      argument,
+      close,
+      closeProcessesByUrl,
+      closeWithTransition,
+      icon,
+      linkElement,
+      maximize,
+      minimize,
+      open,
+      title,
+      url,
+    ]
+  );
+
+  return useMemo(
+    () => ({ ...actions, actions, processes }),
+    [actions, processes]
+  );
 };
 
 export default useProcessContextState;

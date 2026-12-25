@@ -8,13 +8,13 @@ import {
   type SortByOrder,
 } from "components/system/Files/FileManager/useSortBy";
 import { useFileSystem } from "contexts/fileSystem";
-import { useMenu } from "contexts/menu";
+import { useMenuActions } from "contexts/menu";
 import {
   type CaptureTriggerEvent,
   type ContextMenuCapture,
   type MenuItem,
 } from "contexts/menu/useMenuContextState";
-import { useProcesses } from "contexts/process";
+import { useProcessActions } from "contexts/process";
 import { useSession } from "contexts/session";
 import { useProcessesRef } from "hooks/useProcessesRef";
 import { useWebGPUCheck } from "hooks/useWebGPUCheck";
@@ -75,7 +75,7 @@ const useFolderContextMenu = (
   isDesktop?: boolean,
   isStartMenu?: boolean
 ): ContextMenuCapture => {
-  const { contextMenu } = useMenu();
+  const { contextMenu } = useMenuActions();
   const {
     exists,
     mapFs,
@@ -94,7 +94,7 @@ const useFolderContextMenu = (
     updateRecentFiles,
     wallpaperImage,
   } = useSession();
-  const { minimize, open } = useProcesses();
+  const { minimize, open } = useProcessActions();
   const updateSorting = useCallback(
     (value: SortBy | "", defaultIsAscending: boolean): void => {
       setIconPositions((currentIconPositions) =>

@@ -14,6 +14,7 @@ import {
   loadButterchurnPreset,
   loadMilkdropWhenNeeded,
   setSkinData,
+  stopCyclingButterchurnPresets,
   tracksFromPlaylist,
   updateWebampPosition,
 } from "components/apps/Webamp/functions";
@@ -71,6 +72,7 @@ const useWebamp = (id: string): Webamp => {
       window.setTimeout(() => {
         subscriptions.current.forEach((unsubscribe) => unsubscribe());
         webampCI.current?.close();
+        stopCyclingButterchurnPresets();
       }, TRANSITIONS_IN_MILLISECONDS.WINDOW);
       window.clearInterval(metadataProviderRef.current);
       window.clearInterval(windowPositionDebounceRef.current);

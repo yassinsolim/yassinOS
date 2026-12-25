@@ -154,26 +154,41 @@ export const useSearch = (searchTerm: string): Index.Result[] => {
   const { readFile, rootFs } = useFileSystem();
 
   useEffect(() => {
+    // A slow lookup for an older term must not overwrite a newer one
+    let isStale = false;
     const updateResults = async (): Promise<void> => {
-      if (searchTerm.length > 0) {
-        if (!window.lunr) await loadFiles([SEARCH_LIB]);
-
-        search(searchTerm).then(setResults);
-        buildDynamicIndex(readFile, rootFs).then((dynamicIndex) =>
-          search(searchTerm, dynamicIndex).then((searchResults) =>
-            setResults((currentResults) =>
-              [...currentResults, ...searchResults].sort(
-                (a, b) => b.score - a.score
-              )
-            )
-          )
-        );
-      } else {
+      if (searchTerm.length === 0) {
         setResults([]);
+        return;
+      }
+
+      if (!window.lunr) await loadFiles([SEARCH_LIB]);
+
+      const dynamicSearch = buildDynamicIndex(readFile, rootFs).then(
+        (dynamicIndex) => search(searchTerm, dynamicIndex)
+      );
+      const baseResults = await search(searchTerm);
+
+      if (isStale) return;
+
+      setResults(baseResults);
+
+      const dynamicResults = await dynamicSearch;
+
+      if (!isStale) {
+        setResults(
+          [...baseResults, ...dynamicResults].sort((a, b) => b.score - a.score)
+        );
       }
     };
 
-    updateResults();
+    updateResults().catch(() => {
+      // Ignore failure to search
+    });
+
+    return () => {
+      isStale = true;
+    };
   }, [readFile, rootFs, searchTerm]);
 
   return results;

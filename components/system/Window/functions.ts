@@ -17,8 +17,13 @@ export const cascadePosition = (
 ): Position | undefined => {
   const [pid] = id.split(PROCESS_DELIMITER);
   const processPid = `${pid}${PROCESS_DELIMITER}`;
+  // The first instance of an app has no delimiter suffix, so match it by pid too
   const parentPositionProcess =
-    stackOrder.find((stackPid) => stackPid.startsWith(processPid)) || "";
+    stackOrder.find(
+      (stackPid) =>
+        stackPid !== id &&
+        (stackPid === pid || stackPid.startsWith(processPid))
+    ) || "";
   const { componentWindow } = processes?.[parentPositionProcess] || {};
   const {
     x = 0,

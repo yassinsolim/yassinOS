@@ -73,10 +73,13 @@ const useBoxedWine = ({
     if (!blankCanvasCheckerTimer.current) {
       containerRef.current?.prepend(document.createElement("ol"));
       blankCanvasCheckerTimer.current = window.setInterval(() => {
-        if (isCanvasDrawn(containerRef.current?.querySelector("canvas"))) {
+        const container = containerRef.current;
+
+        // Also stops if the window closed before anything was drawn
+        if (!container || isCanvasDrawn(container.querySelector("canvas"))) {
           clearInterval(blankCanvasCheckerTimer.current);
           blankCanvasCheckerTimer.current = 0;
-          containerRef.current?.querySelector("ol")?.remove();
+          container?.querySelector("ol")?.remove();
         }
       }, 100);
     }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useProcesses } from "contexts/process";
 import {
   MAX_ICON_SIZE,
@@ -80,11 +80,13 @@ const useWindowPeek = (id: string): string => {
   } = useProcesses();
   const { hidePeek, peekElement, peekImage, componentWindow, icon } =
     process || {};
-  const previewTimer = useRef(0);
   const [imageSrc, setImageSrc] = useState("");
-  const animate = useRef(true);
 
   useEffect(() => {
+    // Scoped to this run, so a re-run cannot revive the previous capture loop
+    const animate = { current: true };
+    let previewTimer = 0;
+
     if (hidePeek || peekImage) {
       setImageSrc(
         peekImage || getImageSrc(icon, MAX_ICON_SIZE, 1, getExtension(icon))
@@ -92,23 +94,19 @@ const useWindowPeek = (id: string): string => {
     } else {
       const previewElement = peekElement || componentWindow;
 
-      if (!previewTimer.current && previewElement) {
-        previewTimer.current = window.setTimeout(
+      if (previewElement) {
+        previewTimer = window.setTimeout(
           () =>
             window.requestAnimationFrame(() =>
               renderFrame(previewElement, animate, setImageSrc)
             ),
           document.querySelector(".peekWindow") ? 0 : MILLISECONDS_IN_SECOND / 2
         );
-        animate.current = true;
       }
     }
 
     return () => {
-      if (previewTimer.current) {
-        clearTimeout(previewTimer.current);
-        previewTimer.current = 0;
-      }
+      window.clearTimeout(previewTimer);
       animate.current = false;
     };
   }, [componentWindow, hidePeek, icon, peekElement, peekImage]);
