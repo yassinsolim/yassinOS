@@ -6,11 +6,12 @@ import {
 } from "utils/constants";
 
 export const BASE_RW_RELAYS = [
-  "wss://nos.lol",
-  "wss://nostr.mom",
-  "wss://nostrelites.org",
   "wss://relay.damus.io",
-  "wss://relay.nostr.band",
+  "wss://nos.lol",
+  "wss://relay.primal.net",
+  "wss://offchain.pub",
+  "wss://nostr.bitcoiner.social",
+  "wss://nostr.mom",
 ];
 
 export const METADATA_KIND = 0;
