@@ -44,6 +44,27 @@ const nextConfig = {
           key: "Cross-Origin-Embedder-Policy",
           value: "credentialless",
         },
+        {
+          key: "X-Content-Type-Options",
+          value: "nosniff",
+        },
+        {
+          key: "Referrer-Policy",
+          value: "strict-origin-when-cross-origin",
+        },
+        {
+          // in development the embed is framed from localhost and LAN addresses
+          key: "Content-Security-Policy",
+          value: `frame-ancestors 'self' https://yassin.app${isProduction ? "" : " http:"}`,
+        },
+        ...(isProduction
+          ? [
+              {
+                key: "Strict-Transport-Security",
+                value: "max-age=63072000; includeSubDomains",
+              },
+            ]
+          : []),
       ],
     },
     // the room kit yassin.app loads (theme, span wallpaper, poster). public

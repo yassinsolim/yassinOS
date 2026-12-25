@@ -321,37 +321,44 @@ export const ensureSharedNote = async (
   await driver.write(key, textEncoder.encode(SHARED_NOTE));
 };
 
-export const openShellStore = async (): Promise<StorageDriver> => {
-  const kind = selectStoreKind({
-    idb: typeof indexedDB !== "undefined",
-    opfs:
-      typeof navigator !== "undefined" &&
-      typeof navigator.storage?.getDirectory === "function",
-  });
+const openFirstWorkingStore = async (
+  available: Parameters<typeof selectStoreKind>[0]
+): Promise<StorageDriver> => {
+  const kind = selectStoreKind(available);
+
+  if (kind === "memory") {
+    const driver = memoryDriver();
+
+    await ensureSharedNote(driver);
+
+    return driver;
+  }
 
   try {
     const driver =
-      kind === "opfs"
-        ? await openOpfsDriver()
-        : kind === "indexeddb"
-          ? await indexedDbDriver()
-          : memoryDriver();
+      kind === "opfs" ? await openOpfsDriver() : await indexedDbDriver();
 
     await ensureSharedNote(driver);
 
     return driver;
   } catch {
-    const fallback = memoryDriver();
-
-    try {
-      await ensureSharedNote(fallback);
-    } catch {
-      // a note failure still leaves a usable empty store
-    }
-
-    return fallback;
+    return openFirstWorkingStore({
+      idb: kind === "opfs" && available.idb,
+      opfs: false,
+    });
   }
 };
+
+export const openShellStore = (): Promise<StorageDriver> =>
+  openFirstWorkingStore({
+    idb: typeof indexedDB !== "undefined",
+    // Safari before 26 has the private file system but can't write to it here
+    opfs:
+      typeof navigator !== "undefined" &&
+      typeof navigator.storage?.getDirectory === "function" &&
+      typeof FileSystemFileHandle !== "undefined" &&
+      "createWritable" in FileSystemFileHandle.prototype,
+  });
 
 const failure = (error: string): FileAnswer => ({ error, ok: false });
 

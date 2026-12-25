@@ -7,14 +7,16 @@ import processDirectory from "contexts/process/directory";
 import { IFRAME_CONFIG } from "utils/constants";
 
 type KiwiIrcClient = {
-  on: (
-    event: "irc.join" | "irc.part",
+  on: <Event extends "irc.join" | "irc.kick" | "irc.part">(
+    event: Event,
     callback: (
       channelData: {
         channel: string;
-      },
+        nick: string;
+      } & (Event extends "irc.kick" ? { kicked: string } : unknown),
       serverData: {
         name: string;
+        nick: string;
       }
     ) => void
   ) => void;
@@ -45,18 +47,27 @@ const IRC: FC<ComponentProcessProps> = ({ id }) => {
         kiwi: KiwiIrcClient;
       };
 
-      kiwiWindow?.kiwi.on("irc.join", ({ channel }, { name }) =>
-        setChannels((currentChannels) => [
-          ...new Set([...currentChannels, `${channel}/${name}`]),
-        ])
-      );
-      kiwiWindow?.kiwi.on("irc.part", ({ channel }, { name }) =>
+      const removeChannel = (channel: string, name: string): void =>
         setChannels((currentChannels) =>
           currentChannels.filter(
             (currentChannel) => currentChannel !== `${channel}/${name}`
           )
-        )
-      );
+        );
+
+      // These events fire for everyone in the channel, not only this user
+      kiwiWindow?.kiwi.on("irc.join", ({ channel, nick }, network) => {
+        if (nick !== network.nick) return;
+
+        setChannels((currentChannels) => [
+          ...new Set([...currentChannels, `${channel}/${network.name}`]),
+        ]);
+      });
+      kiwiWindow?.kiwi.on("irc.part", ({ channel, nick }, network) => {
+        if (nick === network.nick) removeChannel(channel, network.name);
+      });
+      kiwiWindow?.kiwi.on("irc.kick", ({ channel, kicked }, network) => {
+        if (kicked === network.nick) removeChannel(channel, network.name);
+      });
 
       linkElement(id, "peekElement", iframeRef.current);
     }

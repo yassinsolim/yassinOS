@@ -38,15 +38,21 @@ const ResultSection: FC<ResultsSectionProps> = ({
     <></>
   ) : (
     <figure>
-      <StyledResultsHeader
-        className={
-          activeTab === title || (title as string) === "Best match"
-            ? "disabled"
-            : undefined
-        }
-        onClick={() => changeTab?.(title)}
-      >
-        {title}
+      <StyledResultsHeader>
+        {changeTab && activeTab !== title ? (
+          <button
+            onClick={({ currentTarget }) => {
+              // Hands focus back to the search input before this unmounts
+              currentTarget.blur();
+              changeTab(title);
+            }}
+            type="button"
+          >
+            {title}
+          </button>
+        ) : (
+          <span>{title}</span>
+        )}
       </StyledResultsHeader>
       <ol>
         {noResults ? (
