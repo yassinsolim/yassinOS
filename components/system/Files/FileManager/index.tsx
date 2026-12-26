@@ -99,7 +99,6 @@ const FileManager: FC<FileManagerProps> = ({
   const { fileActions, files, folderActions, isLoading, updateFiles } =
     useFolder(url, setRenaming, focusFunctions, {
       hideFolders,
-      hideLoading,
       isDesktop,
       skipFsWatcher,
       skipSorting,

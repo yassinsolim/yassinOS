@@ -3,6 +3,7 @@ import {
   getInfoWithExtension,
   getInfoWithoutExtension,
 } from "components/system/Files/FileEntry/functions";
+import { type FileStat } from "components/system/Files/FileManager/functions";
 import { useFileSystem } from "contexts/fileSystem";
 import { MOUNTABLE_EXTENSIONS } from "utils/constants";
 import { getExtension } from "utils/functions";
@@ -26,11 +27,12 @@ const INITIAL_FILE_INFO: FileInfo = {
 
 const useFileInfo = (
   path: string,
-  isDirectory = false,
+  stats: FileStat | undefined,
   hasNewFolderIcon = false,
   isVisible = true
 ): [FileInfo, React.Dispatch<React.SetStateAction<FileInfo>>] => {
   const [info, setInfo] = useState<FileInfo>(INITIAL_FILE_INFO);
+  const isDirectory = Boolean(stats?.isDirectory());
   const updatingInfo = useRef(false);
   const updateInfo = useCallback((newInfo: FileInfo): void => {
     setInfo(newInfo);
@@ -65,7 +67,7 @@ const useFileInfo = (
           updateInfo
         );
       } else {
-        getInfoWithExtension(fs, path, extension, updateInfo);
+        getInfoWithExtension(fs, path, extension, updateInfo, stats);
       }
     }
   }, [
@@ -76,6 +78,7 @@ const useFileInfo = (
     isVisible,
     path,
     rootFs,
+    stats,
     updateInfo,
   ]);
 

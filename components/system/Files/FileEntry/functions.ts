@@ -393,7 +393,8 @@ export const getInfoWithExtension = (
   fs: FSModule,
   path: string,
   extension: string,
-  callback: (value: FileInfo) => void
+  callback: (value: FileInfo) => void,
+  knownStats?: FileStat
 ): void => {
   const subIcons: string[] = [];
   const getInfoByFileExtension = (
@@ -618,6 +619,12 @@ export const getInfoWithExtension = (
             });
           }
         };
+
+        // bundled and never modified, its contents are in the shortcut cache
+        if (knownStats && isExistingFile(knownStats)) {
+          handleShortcut(getCachedShortcut(path));
+          break;
+        }
 
         fs.lstat(path, (statError, stats) => {
           if (statError) getInfoByFileExtension();
