@@ -163,7 +163,7 @@ const FileEntry: FC<FileEntryProps> = ({
   const isDirectory = useMemo(() => stats.isDirectory(), [stats]);
   const [{ comment, getIcon, icon, pid, subIcons, url }, setInfo] = useFileInfo(
     path,
-    isDirectory,
+    stats,
     hasNewFolderIcon,
     isDesktop || isVisible
   );

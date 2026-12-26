@@ -39,10 +39,7 @@ const Properties: FC<ComponentProcessProps> = ({ id }) => {
   const { shortcutPath, url } = process || {};
   const generalUrl = shortcutPath || url || "";
   const stats = useStats(generalUrl);
-  const [{ getIcon, icon, pid }] = useFileInfo(
-    generalUrl,
-    stats?.isDirectory()
-  );
+  const [{ getIcon, icon, pid }] = useFileInfo(generalUrl, stats);
   const { prependFileToTitle } = useTitle(id);
   const getIconAbortController = useRef<AbortController>(undefined);
   const propertiesRef = useRef<HTMLDivElement>(null);

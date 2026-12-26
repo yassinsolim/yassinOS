@@ -1,5 +1,12 @@
 import { basename, dirname, extname, join, relative } from "path";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type AsyncZipOptions, type AsyncZippable } from "fflate";
 import { type ApiError } from "browserfs/dist/node/core/api_error";
 import type Stats from "browserfs/dist/node/core/node_fs_stats";
@@ -96,7 +103,6 @@ type Folder = {
 
 type FolderFlags = {
   hideFolders?: boolean;
-  hideLoading?: boolean;
   isDesktop?: boolean;
   skipFsWatcher?: boolean;
   skipSorting?: boolean;
@@ -108,13 +114,7 @@ const useFolder = (
   directory: string,
   setRenaming: React.Dispatch<React.SetStateAction<string>>,
   { blurEntry, focusEntry }: FocusEntryFunctions,
-  {
-    hideFolders,
-    hideLoading,
-    isDesktop,
-    skipFsWatcher,
-    skipSorting,
-  }: FolderFlags
+  { hideFolders, isDesktop, skipFsWatcher, skipSorting }: FolderFlags
 ): Folder => {
   const [files, setFiles] = useState<Files | typeof NO_FILES>();
   const [isLoading, setIsLoading] = useState(true);
@@ -278,12 +278,6 @@ const useFolder = (
                   );
                 }
 
-                if (hideLoading && canUpdate()) {
-                  setFiles((currentFiles) =>
-                    canUpdate() ? newFiles : currentFiles
-                  );
-                }
-
                 return newFiles;
               } catch {
                 return processedFiles;
@@ -294,11 +288,13 @@ const useFolder = (
           if (!canUpdate()) return;
 
           if (dirContents.length > 0) {
-            if (!hideLoading) {
+            // one commit for the whole folder: one per file renders every
+            // entry again for each file. as a transition it doesn't block
+            startTransition(() =>
               setFiles((currentFiles) =>
                 canUpdate() ? sortedFiles : currentFiles
-              );
-            }
+              )
+            );
 
             const newSortOrder = Object.keys(sortedFiles);
 
@@ -310,17 +306,23 @@ const useFolder = (
                 ))
             ) {
               window.requestAnimationFrame(() => {
-                if (canUpdate()) setSortOrder(directory, newSortOrder);
+                // not before the files, or they'd be loaded again
+                if (canUpdate()) {
+                  startTransition(() => setSortOrder(directory, newSortOrder));
+                }
               });
             }
-          } else if (canUpdate()) setFiles(Object.create(null) as Files);
+          } else if (canUpdate()) {
+            startTransition(() => setFiles(Object.create(null) as Files));
+          }
         } catch (error) {
           if (canUpdate() && (error as ApiError).code === "ENOENT") {
             closeProcessesByUrl(directory);
           }
         }
 
-        if (canUpdate()) setIsLoading(false);
+        // with the files above, or it'd show as an empty folder before them
+        if (canUpdate()) startTransition(() => setIsLoading(false));
       }
     },
     [
@@ -329,7 +331,6 @@ const useFolder = (
       directory,
       exists,
       hideFolders,
-      hideLoading,
       isSimpleSort,
       lstat,
       readdir,

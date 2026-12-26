@@ -60,11 +60,22 @@ const drawClockText = (dateTime: LocaleTimeDate): void => {
   offscreenContext.fillText(dateTime.time, textPosition.x, textPosition.y);
 };
 
-const sendTick = (): void => {
-  const dateTime = formatLocaleDateTime(getNow());
+let lastTick: LocaleTimeDate | undefined;
 
+const sendTick = (dateTime = formatLocaleDateTime(getNow())): void => {
+  lastTick = dateTime;
   globalThis.postMessage(dateTime);
   if (offscreenCanvas) drawClockText(dateTime);
+};
+
+// checked every second to follow sleep and clock changes, but the text only
+// changes once a minute: no message, redraw or compositor frame in between
+const sendChangedTick = (): void => {
+  const dateTime = formatLocaleDateTime(getNow());
+
+  if (dateTime.time !== lastTick?.time || dateTime.date !== lastTick.date) {
+    sendTick(dateTime);
+  }
 };
 
 // paused (the embedding page covers us), the clock stops ticking
@@ -85,8 +96,8 @@ const startTicking = (): void => {
   stopTicking();
   sendTick();
   alignTimer = globalThis.setTimeout(() => {
-    sendTick();
-    tickTimer = globalThis.setInterval(sendTick, MILLISECONDS_IN_SECOND);
+    sendChangedTick();
+    tickTimer = globalThis.setInterval(sendChangedTick, MILLISECONDS_IN_SECOND);
   }, MILLISECONDS_IN_SECOND - new Date().getMilliseconds());
 };
 
