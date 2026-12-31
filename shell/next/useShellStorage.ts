@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+import { latestWriter } from "shell/latestWriter";
 import {
   decodeLayout,
   encodeLayout,
+  layerOnLayout,
   LAYOUT_KEY,
   shouldSaveLayout,
 } from "shell/layout";
@@ -21,7 +29,7 @@ const displaySize = (): { height: number; width: number } => ({
 export const useShellStorage = (
   paused: boolean,
   shell: ShellSnapshot,
-  setShell: (value: ShellSnapshot) => void
+  setShell: Dispatch<SetStateAction<ShellSnapshot>>
 ): {
   resetLayout: () => Promise<void>;
   resetStorage: () => Promise<void>;
@@ -29,6 +37,10 @@ export const useShellStorage = (
 } => {
   const [store, setStore] = useState<StorageDriver>();
   const [ready, setReady] = useState(false);
+  const saveLayout = useMemo(
+    () => store && latestWriter((bytes) => store.write(LAYOUT_KEY, bytes)),
+    [store]
+  );
 
   useEffect(() => {
     let cancel = false;
@@ -42,10 +54,16 @@ export const useShellStorage = (
         try {
           const bytes = await driver.read(LAYOUT_KEY);
 
-          setShell(decodeLayout(bytes, displaySize(), manifestById));
+          if (cancel) return;
+
+          const restored = decodeLayout(bytes, displaySize(), manifestById);
+
+          setShell((current) => layerOnLayout(restored, current));
         } catch {
-          setShell(emptyShell());
+          // an unreadable layout leaves the current desktop on screen
         }
+
+        if (cancel) return;
 
         setReady(true);
       })
@@ -59,16 +77,12 @@ export const useShellStorage = (
   }, [setShell]);
 
   useEffect(() => {
-    if (!store || !shouldSaveLayout(ready, paused)) return;
+    if (!saveLayout || !shouldSaveLayout(ready, paused)) return;
 
     const bytes = encodeLayout(shell);
 
-    if (!bytes) return;
-
-    store.write(LAYOUT_KEY, bytes).catch(() => {
-      // a failed write leaves the current desktop on screen
-    });
-  }, [paused, ready, shell, store]);
+    if (bytes) saveLayout(bytes);
+  }, [paused, ready, saveLayout, shell]);
 
   const resetLayout = async (): Promise<void> => {
     setShell(emptyShell());

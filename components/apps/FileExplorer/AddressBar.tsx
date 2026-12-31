@@ -1,4 +1,4 @@
-import { basename } from "path";
+import { basename, resolve } from "path";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GoTo, Refresh } from "components/apps/FileExplorer/NavigationIcons";
 import StyledAddressBar from "components/apps/FileExplorer/StyledAddressBar";
@@ -56,15 +56,18 @@ const AddressBar: FCWithRef<HTMLInputElement, AddressBarProps> = ({
     [addressBar, addressBarRef, displayName, url]
   );
   const goToAddress = useCallback(async () => {
-    if (addressBar && (await exists(addressBar))) {
-      if ((await stat(addressBar)).isDirectory()) changeUrl(id, addressBar);
-      else {
-        const openPid = getProcessByFileExtension(getExtension(addressBar));
+    // Watchers and the Up button need the same form the rest of the app uses
+    const path = resolve("/", addressBar);
 
-        open(openPid || "OpenWith", { url: addressBar });
+    if (addressBar && (await exists(path))) {
+      if ((await stat(path)).isDirectory()) changeUrl(id, path);
+      else {
+        const openPid = getProcessByFileExtension(getExtension(path));
+
+        open(openPid || "OpenWith", { url: path });
 
         if (openPid) {
-          updateRecentFiles(addressBar, openPid);
+          updateRecentFiles(path, openPid);
         }
       }
     } else {

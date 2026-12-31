@@ -8,13 +8,26 @@ import {
 } from "shell/session";
 import { openShellStore, type StorageDriver } from "shell/storage";
 
+const persist = (
+  store: StorageDriver | undefined,
+  prefs: SessionPreferences
+): void => {
+  const bytes = encodePreferences(prefs);
+
+  if (!store || !bytes) return;
+
+  store.write(SESSION_PREF_KEY, bytes).catch(() => {
+    // the choice still applies for this visit
+  });
+};
+
 export const useSessionPrefs = (): {
   prefs: SessionPreferences;
-  save: (next: SessionPreferences) => void;
+  save: (change: Partial<SessionPreferences>) => void;
 } => {
   const [prefs, setPrefs] = useState(emptyPreferences);
-  const [store, setStore] = useState<StorageDriver>();
-  const pendingRef = useRef<{ prefs?: SessionPreferences }>({});
+  const storeRef = useRef<StorageDriver>(undefined);
+  const changesRef = useRef<Partial<SessionPreferences>>({});
 
   useEffect(() => {
     let cancel = false;
@@ -23,21 +36,24 @@ export const useSessionPrefs = (): {
       .then(async (driver) => {
         if (cancel) return;
 
-        setStore(driver);
-
-        if (pendingRef.current.prefs) {
-          const bytes = encodePreferences(pendingRef.current.prefs);
-
-          if (bytes) await driver.write(SESSION_PREF_KEY, bytes);
-
-          return;
-        }
+        let stored = emptyPreferences();
 
         try {
-          setPrefs(decodePreferences(await driver.read(SESSION_PREF_KEY)));
+          stored = decodePreferences(await driver.read(SESSION_PREF_KEY));
         } catch {
-          setPrefs(emptyPreferences());
+          // an unreadable file starts from empty preferences
         }
+
+        if (cancel) return;
+
+        storeRef.current = driver;
+
+        // what changed while storage was opening wins, field by field
+        const loaded = { ...stored, ...changesRef.current };
+
+        setPrefs(loaded);
+
+        if (Object.keys(changesRef.current).length > 0) persist(driver, loaded);
       })
       .catch(() => {
         // the picker still opens when storage fails
@@ -48,17 +64,12 @@ export const useSessionPrefs = (): {
     };
   }, []);
 
-  const save = (next: SessionPreferences): void => {
-    pendingRef.current.prefs = next;
+  const save = (change: Partial<SessionPreferences>): void => {
+    const next = { ...prefs, ...change };
+
+    changesRef.current = { ...changesRef.current, ...change };
     setPrefs(next);
-
-    const bytes = encodePreferences(next);
-
-    if (!store || !bytes) return;
-
-    store.write(SESSION_PREF_KEY, bytes).catch(() => {
-      // the choice still applies for this visit
-    });
+    persist(storeRef.current, next);
   };
 
   return { prefs, save };

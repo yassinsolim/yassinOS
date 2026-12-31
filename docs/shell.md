@@ -56,7 +56,7 @@ The guest talks to the shell with protocol 1 messages (`shell:ready`, `shell:req
 
 Anything else is dropped. A request for a capability the manifest does not list is answered with `shell:deny` and no Wasm bytes.
 
-Parent to guest uses `postMessage` on that content window with target origin `*`, because an opaque origin has no stable name. The call is not a broadcast. Guest to parent uses the parent's real origin.
+Parent to guest uses `postMessage` on that content window with target origin `*`, because an opaque origin has no stable name. The call is not a broadcast. Guest to parent uses the parent's real origin. The shell writes that origin into the guest's config, because a sandboxed frame is not allowed to read `parent.origin`.
 
 What this stops: the guest reading the parent DOM, parent cookies, or parent storage, and navigating the top window. The Wasm module is not in the guest document. A denied request does not receive it. File bytes stay in the parent. The guest receives text, not a `FileSystemHandle`.
 

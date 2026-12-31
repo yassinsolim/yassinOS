@@ -25,6 +25,8 @@ const useWindowActions = (id: string): WindowActions => {
   );
   const onMaximize = useCallback((): void => {
     const triggerMaximize = (): void => {
+      if (!processesRef.current[id]) return;
+
       maximize(id);
       setForegroundId(id);
       processesRef.current[id]?.componentWindow?.focus(PREVENT_SCROLL);
@@ -33,7 +35,8 @@ const useWindowActions = (id: string): WindowActions => {
       processesRef.current[id]?.componentWindow?.getAnimations() || [];
 
     if (currentAnimation?.finished) {
-      currentAnimation.finished.then(triggerMaximize);
+      // A cancelled animation rejects, but the window still has to maximize
+      currentAnimation.finished.then(triggerMaximize, triggerMaximize);
     } else {
       triggerMaximize();
     }

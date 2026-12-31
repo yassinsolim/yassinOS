@@ -2,6 +2,8 @@ import { clampBox, MIN_HEIGHT, MIN_WIDTH } from "shell/geometry";
 import { type AppManifest } from "shell/manifest";
 import {
   emptyShell,
+  nextProcessId,
+  openProcess,
   type ShellProcess,
   type ShellSnapshot,
   type ShellWindow,
@@ -89,6 +91,10 @@ export const captureLayout = (state: ShellSnapshot): LayoutFile => ({
   }),
 });
 
+const isProcessIdOf = (processId: string, appId: string): boolean =>
+  processId.startsWith(`${appId}-`) &&
+  /^\d+$/.test(processId.slice(appId.length + 1));
+
 export const restoreLayout = (
   raw: unknown,
   display: { height: number; width: number },
@@ -109,7 +115,7 @@ export const restoreLayout = (
     const manifest = lookup(item.appId);
 
     if (!manifest || typeof item.processId !== "string") return;
-    if (!item.processId.startsWith(`${manifest.appId}-`)) return;
+    if (!isProcessIdOf(item.processId, manifest.appId)) return;
     if (seen.has(item.processId)) return;
     if (
       !finite(item.width) ||
@@ -157,6 +163,31 @@ export const restoreLayout = (
     windows: focusWindows(windows),
   };
 };
+
+// Storage can answer after the first windows are open. They stay, on top of
+// the restored ones, and take new ids because the old ones may be in use.
+export const layerOnLayout = (
+  restored: ShellSnapshot,
+  current: ShellSnapshot
+): ShellSnapshot =>
+  current.windows.reduce((state, entry) => {
+    const process = current.processes.find(
+      (item) => item.processId === entry.processId
+    );
+
+    return process
+      ? openProcess(
+          state,
+          {
+            appId: process.appId,
+            height: entry.height,
+            title: process.title,
+            width: entry.width,
+          },
+          nextProcessId(state, process.appId)
+        )
+      : state;
+  }, restored);
 
 export const encodeLayout = (state: ShellSnapshot): Uint8Array | undefined => {
   const bytes = new TextEncoder().encode(JSON.stringify(captureLayout(state)));

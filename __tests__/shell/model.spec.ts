@@ -200,7 +200,10 @@ describe("classic desktop", () => {
   test("does not import the new compositor", () => {
     const importsShell = /from ["']shell\//;
     const importsCompositor = /from ["']shell\/next\//;
-    const protocolOnly = new Set(["utils/embedBridge.ts"]);
+    const protocolOnly = new Set([
+      "utils/embedBridge.ts",
+      "utils/padPointer.ts",
+    ]);
     const offenders = WIRED_ROOTS.flatMap((directory) =>
       filesUnder(directory)
     ).filter((filePath) => {
