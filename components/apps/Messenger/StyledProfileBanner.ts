@@ -40,6 +40,7 @@ const StyledProfileBanner = styled.div`
       }
     }
 
+    button,
     div {
       display: flex;
       place-items: center;
@@ -53,7 +54,7 @@ const StyledProfileBanner = styled.div`
     }
   }
 
-  button:first-child {
+  > button:first-child {
     border-radius: 5px;
     cursor: pointer;
     height: 30px;

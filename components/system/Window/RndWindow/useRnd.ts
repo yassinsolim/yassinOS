@@ -1,6 +1,6 @@
 import { type Props, type RndResizeCallback } from "react-rnd";
 import { type DraggableEventHandler } from "react-draggable";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import rndDefaults, {
   RESIZING_DISABLED,
   RESIZING_ENABLED,
@@ -32,6 +32,11 @@ const useRnd = (id: string): Props => {
   const { setWindowStates } = useSession();
   const [size, setSize] = useResizable(id, autoSizing);
   const [position, setPosition] = useDraggable(id, size);
+  const iframeCaptureDisabled = useRef(false);
+  const toggleIframeCapture = useCallback((enable: boolean) => {
+    iframeCaptureDisabled.current = !enable;
+    enableIframeCapture(enable);
+  }, []);
   // once it's moving the window gets a layer of its own that the compositor
   // just moves, rather than it and all it uncovers being repainted every frame
   const onDrag: DraggableEventHandler = useCallback(
@@ -41,7 +46,7 @@ const useRnd = (id: string): Props => {
   const onDragStop: DraggableEventHandler = useCallback(
     (_event, { node, x, y }) => {
       node.style.removeProperty("will-change");
-      enableIframeCapture();
+      toggleIframeCapture(true);
 
       const newPosition = { x, y };
 
@@ -62,7 +67,7 @@ const useRnd = (id: string): Props => {
         }));
       }
     },
-    [id, setPosition, setWindowStates, size]
+    [id, setPosition, setWindowStates, size, toggleIframeCapture]
   );
   const onResizeStop: RndResizeCallback = useCallback(
     (
@@ -79,7 +84,7 @@ const useRnd = (id: string): Props => {
           ? { x: pxToNum(x), y: pxToNum(y) }
           : resizePosition;
 
-      enableIframeCapture();
+      toggleIframeCapture(true);
 
       const newSize = { height: pxToNum(height), width: pxToNum(width) };
 
@@ -107,15 +112,23 @@ const useRnd = (id: string): Props => {
         }));
       }
     },
-    [id, setPosition, setSize, setWindowStates]
+    [id, setPosition, setSize, setWindowStates, toggleIframeCapture]
   );
   const disableIframeCapture = useCallback(
-    () => enableIframeCapture(false),
-    []
+    () => toggleIframeCapture(false),
+    [toggleIframeCapture]
   );
   const enableResizing = useMemo(
     () => (allowResizing && !maximized ? RESIZING_ENABLED : RESIZING_DISABLED),
     [allowResizing, maximized]
+  );
+
+  // a window that closes mid-drag never gets its stop event
+  useEffect(
+    () => () => {
+      if (iframeCaptureDisabled.current) enableIframeCapture();
+    },
+    []
   );
 
   return {

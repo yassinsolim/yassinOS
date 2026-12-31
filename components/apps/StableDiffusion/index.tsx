@@ -56,11 +56,18 @@ const StableDiffusion: FC<ComponentProcessProps> = () => {
           );
         }
       } else {
-        window.tvmjsGlobalEnv.logger = setStatus;
+        window.tvmjsGlobalEnv = window.tvmjsGlobalEnv || {};
+        window.tvmjsGlobalEnv.logger = (_type: string, message: string) =>
+          setStatus(message);
 
-        await runStableDiffusion(config, canvasRef.current);
-
-        setStatus("");
+        try {
+          await runStableDiffusion(config, canvasRef.current);
+        } catch (error) {
+          console.error("Failed to generate image.", error);
+          return;
+        } finally {
+          setStatus("");
+        }
       }
 
       generatedAnImage.current = true;
@@ -119,7 +126,7 @@ const StableDiffusion: FC<ComponentProcessProps> = () => {
           onContextMenuCapture={onContextMenuCapture}
           width={512}
         />
-        {status && <div className="status">{status}</div>}
+        {status && <output className="status">{status}</output>}
       </div>
     </StyledStableDiffusion>
   );
