@@ -8,6 +8,9 @@ const IDX_SIZE = 1;
 const IDX_MTIME = 2;
 const IDX_TARGET = 3;
 
+// Whole minutes: every distinct timestamp adds bytes to the first load
+const MTIME_PRECISION_MS = 60 * 1000;
+
 const args = process.argv.slice(2);
 const argPath = resolvePath(args[args.length - 1]);
 let excludedPaths = [];
@@ -26,7 +29,8 @@ const fs2json = (dir) => {
 
     obj[IDX_NAME] = name;
     obj[IDX_SIZE] = st.size;
-    obj[IDX_MTIME] = Number(st.mtime);
+    obj[IDX_MTIME] =
+      Math.floor(Number(st.mtime) / MTIME_PRECISION_MS) * MTIME_PRECISION_MS;
 
     totalSize += st.size;
 

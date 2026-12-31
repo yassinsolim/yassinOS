@@ -1,5 +1,6 @@
 import styled from "styled-components";
 import { CLOCK_TEXT_HEIGHT_OFFSET } from "components/system/Taskbar/Clock/functions";
+import focusRing from "styles/common/focusRing";
 import { TASKBAR_HEIGHT } from "utils/constants";
 
 type StyledClockProps = {
@@ -23,6 +24,8 @@ const StyledClock = styled.div<StyledClockProps>`
   right: ${({ theme, $hasAI }) =>
     $hasAI ? theme.sizes.taskbar.ai.buttonWidth : 0};
   white-space: nowrap;
+
+  ${focusRing}
 
   &:hover {
     background-color: ${({ theme }) => theme.colors.taskbar.hover};

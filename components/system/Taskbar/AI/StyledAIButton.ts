@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import focusRing from "styles/common/focusRing";
 
 const StyledAIButton = styled.div`
   contain: strict;
@@ -9,6 +10,8 @@ const StyledAIButton = styled.div`
   position: absolute;
   right: 0;
   width: ${({ theme }) => theme.sizes.taskbar.ai.buttonWidth};
+
+  ${focusRing}
 
   svg {
     height: 22px;

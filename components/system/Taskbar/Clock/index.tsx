@@ -1,6 +1,9 @@
 import { useTheme } from "styled-components";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { importCalendar } from "components/system/Taskbar/functions";
+import {
+  clickOnEnterOrSpace,
+  importCalendar,
+} from "components/system/Taskbar/functions";
 import { measureText } from "components/system/Files/FileEntry/functions";
 import StyledClock from "components/system/Taskbar/Clock/StyledClock";
 import { type LocaleTimeDate } from "components/system/Taskbar/Clock/functions";
@@ -10,7 +13,6 @@ import { useSession } from "contexts/session";
 import useWorker from "hooks/useWorker";
 import {
   CLOCK_CANVAS_BASE_WIDTH,
-  FOCUSABLE_ELEMENT,
   ONE_TIME_PASSIVE_EVENT,
   TASKBAR_HEIGHT,
 } from "utils/constants";
@@ -221,11 +223,12 @@ const Clock: FC<ClockProps> = ({
       $width={width}
       aria-label="Clock"
       onClick={onClockClick}
+      onKeyDown={clickOnEnterOrSpace}
       role="timer"
+      tabIndex={0}
       title={date}
       suppressHydrationWarning
       {...clockContextMenu}
-      {...FOCUSABLE_ELEMENT}
       {...menuPreloadHandler}
     >
       {supportsOffscreenCanvas ? undefined : time}

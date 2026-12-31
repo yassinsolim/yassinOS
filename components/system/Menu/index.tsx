@@ -14,15 +14,42 @@ import {
 import { haltEvent, viewHeight, viewWidth } from "utils/functions";
 
 type MenuProps = {
+  restoreFocus?: () => void;
   subMenu?: MenuState;
 };
+
+const MENU_ITEMS_SELECTOR =
+  ":scope > ol > li:not(.disabled) > [role^='menuitem']";
+
+const getNextItemIndex = (
+  key: string,
+  currentIndex: number,
+  itemCount: number
+): number | undefined => {
+  switch (key) {
+    case "ArrowDown":
+      return (currentIndex + 1) % itemCount;
+    case "ArrowUp":
+      return currentIndex > 0 ? currentIndex - 1 : itemCount - 1;
+    case "Home":
+      return 0;
+    case "End":
+      return itemCount - 1;
+    default:
+      return undefined;
+  }
+};
+
+export const getMenuItems = (menu?: Element | null): HTMLElement[] => [
+  ...(menu?.querySelectorAll<HTMLElement>(MENU_ITEMS_SELECTOR) || []),
+];
 
 export const topLeftPosition = (): Position => ({
   x: 0,
   y: 0,
 });
 
-const Menu: FC<MenuProps> = ({ subMenu }) => {
+const Menu: FC<MenuProps> = ({ restoreFocus, subMenu }) => {
   const { menu: baseMenu = {}, setMenu } = useMenu();
   const {
     items,
@@ -33,6 +60,11 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
   } = subMenu || baseMenu || {};
   const [offset, setOffset] = useState<Position>(topLeftPosition);
   const menuRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | undefined>(undefined);
+  const focusPreviousElement = useCallback(() => {
+    previousFocusRef.current?.focus(PREVENT_SCROLL);
+    previousFocusRef.current = undefined;
+  }, []);
   const resetMenu = useCallback(
     ({ relatedTarget }: Partial<React.FocusEvent | React.MouseEvent> = {}) => {
       if (
@@ -116,6 +148,10 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
         focusedElement instanceof HTMLElement &&
         focusedElement !== document.body
       ) {
+        if (!menuRef.current?.contains(focusedElement)) {
+          previousFocusRef.current = focusedElement;
+        }
+
         const options: AddEventListenerOptions = {
           capture: true,
           ...ONE_TIME_PASSIVE_EVENT,
@@ -142,6 +178,7 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
         focusedElement.addEventListener("click", menuUnfocused, options);
         focusedElement.addEventListener("blur", menuUnfocused, options);
       } else {
+        previousFocusRef.current = undefined;
         menuRef.current?.focus(PREVENT_SCROLL);
       }
     }
@@ -154,7 +191,13 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
 
   useEffect(() => {
     const resetOnEscape = ({ key }: KeyboardEvent): void => {
-      if (key === "Escape") resetMenu();
+      if (key === "Escape") {
+        if (menuRef.current?.contains(document.activeElement)) {
+          focusPreviousElement();
+        }
+
+        resetMenu();
+      }
     };
 
     if (items) {
@@ -162,7 +205,37 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
     }
 
     return () => window.removeEventListener("keydown", resetOnEscape);
-  }, [items, resetMenu]);
+  }, [focusPreviousElement, items, resetMenu]);
+
+  useEffect(() => {
+    // capture, as focus stays outside of the menu until an arrow key is used
+    const moveFocus = (event: KeyboardEvent): void => {
+      const { activeElement } = document;
+      const openMenu =
+        (menuRef.current?.contains(activeElement) &&
+          activeElement?.closest("[role=menu]")) ||
+        menuRef.current;
+      const menuItems = getMenuItems(openMenu);
+      const nextItemIndex = getNextItemIndex(
+        event.key,
+        menuItems.indexOf(activeElement as HTMLElement),
+        menuItems.length
+      );
+
+      if (nextItemIndex !== undefined) {
+        haltEvent(event);
+        menuItems[nextItemIndex]?.focus(PREVENT_SCROLL);
+      }
+    };
+    const captureOptions = { capture: true };
+
+    if (items && !subMenu) {
+      window.addEventListener("keydown", moveFocus, captureOptions);
+    }
+
+    return () =>
+      window.removeEventListener("keydown", moveFocus, captureOptions);
+  }, [items, subMenu]);
 
   return items ? (
     <StyledMenu
@@ -170,18 +243,21 @@ const Menu: FC<MenuProps> = ({ subMenu }) => {
       $isSubMenu={isSubMenu}
       $x={staticX || x - offset.x}
       $y={staticY || y - offset.y}
-      onBlurCapture={resetMenu}
+      // capture on the base menu also covers its sub menus
+      onBlurCapture={isSubMenu ? undefined : resetMenu}
       onContextMenu={haltEvent}
+      role="menu"
       {...menuTransition}
       {...FOCUSABLE_ELEMENT}
     >
-      <ol>
+      <ol role="none">
         {items.map((item, index) => (
           <MenuItemEntry
             // eslint-disable-next-line react/no-array-index-key
             key={`${item.label || "item"}-${index}`}
             isSubMenu={isSubMenu}
             resetMenu={resetMenu}
+            restoreFocus={restoreFocus || focusPreviousElement}
             {...item}
           />
         ))}

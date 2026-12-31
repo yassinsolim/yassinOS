@@ -47,6 +47,7 @@ const StyledMenu = styled(motion.nav).attrs<StyledMenuProps>(({ $x, $y }) => ({
       padding: 3px 0;
 
       &:hover,
+      &:focus-visible,
       &.active {
         background-color: rgb(65 65 65);
       }

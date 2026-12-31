@@ -6,7 +6,7 @@ import StyledSendMessage from "components/apps/Messenger/StyledSendMessage";
 import { UNKNOWN_PUBLIC_KEY } from "components/apps/Messenger/constants";
 import { createMessageEvent } from "components/apps/Messenger/functions";
 import Button from "styles/common/Button";
-import { haltEvent } from "utils/functions";
+import { haltEvent, label } from "utils/functions";
 
 const SendMessage: FC<{ recipientPublicKey: string }> = ({
   recipientPublicKey,
@@ -73,6 +73,7 @@ const SendMessage: FC<{ recipientPublicKey: string }> = ({
           inputRef.current?.value && sendMessage(inputRef.current.value)
         }
         onContextMenuCapture={haltEvent}
+        {...label("Send")}
       >
         <Send />
       </Button>

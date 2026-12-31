@@ -11,10 +11,21 @@ import {
 import useTaskbarItemTransition from "components/system/Taskbar/useTaskbarItemTransition";
 import Button from "styles/common/Button";
 import { FOCUSABLE_ELEMENT, PREVENT_SCROLL } from "utils/constants";
-import { haltEvent, hasFinePointer } from "utils/functions";
+import { haltEvent, hasFinePointer, label } from "utils/functions";
 import { spotlightEffect } from "utils/spotlightEffect";
 
-const DAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const DAY_NAMES = [
+  ["Su", "Sunday"],
+  ["Mo", "Monday"],
+  ["Tu", "Tuesday"],
+  ["We", "Wednesday"],
+  ["Th", "Thursday"],
+  ["Fr", "Friday"],
+  ["Sa", "Saturday"],
+];
+
+const getClockElement = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>("main>nav [role=timer]");
 
 type CalendarProps = {
   toggleCalendar: (showCalendar?: boolean) => void;
@@ -51,7 +62,7 @@ const Calendar: FC<CalendarProps> = ({ toggleCalendar }) => {
     },
     [date, today]
   );
-  const calendarRef = useRef<HTMLTableElement>(null);
+  const calendarRef = useRef<HTMLElement>(null);
   const {
     sizes: {
       calendar: { maxHeight },
@@ -59,38 +70,39 @@ const Calendar: FC<CalendarProps> = ({ toggleCalendar }) => {
   } = useTheme();
   const calendarTransition = useTaskbarItemTransition(maxHeight, false);
   const finePointer = useMemo(() => hasFinePointer(), []);
-
-  useEffect(() => {
-    calendarRef.current?.addEventListener("blur", ({ relatedTarget }) => {
-      if (relatedTarget instanceof HTMLElement) {
-        if (calendarRef.current?.contains(relatedTarget)) {
-          calendarRef.current?.focus(PREVENT_SCROLL);
-
-          return;
-        }
-
-        const clockElement = document.querySelector("main>nav [role=timer]");
-
-        if (
-          clockElement instanceof HTMLDivElement &&
-          (clockElement === relatedTarget ||
-            clockElement.contains(relatedTarget))
-        ) {
-          return;
-        }
+  const closeOnBlur = useCallback(
+    ({ relatedTarget }: React.FocusEvent) => {
+      if (
+        !calendarRef.current?.contains(relatedTarget) &&
+        !(relatedTarget && getClockElement()?.contains(relatedTarget))
+      ) {
+        toggleCalendar(false);
       }
+    },
+    [toggleCalendar]
+  );
+  const closeOnEscape = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        // prevented, so an embedding page isn't told that Escape went unused
+        event.preventDefault();
+        getClockElement()?.focus(PREVENT_SCROLL);
+        toggleCalendar(false);
+      }
+    },
+    [toggleCalendar]
+  );
 
-      toggleCalendar(false);
-    });
-    calendarRef.current?.focus(PREVENT_SCROLL);
-  }, [toggleCalendar]);
+  useEffect(() => calendarRef.current?.focus(PREVENT_SCROLL), []);
 
   return (
     calendar && (
       <StyledCalendar
         ref={calendarRef}
         aria-label="Calendar"
+        onBlur={closeOnBlur}
         onContextMenu={haltEvent}
+        onKeyDown={closeOnEscape}
         {...calendarTransition}
         {...FOCUSABLE_ELEMENT}
       >
@@ -99,16 +111,22 @@ const Calendar: FC<CalendarProps> = ({ toggleCalendar }) => {
             <tr>
               <td colSpan={DAY_NAMES.length}>
                 <div>
-                  <header>
+                  <header aria-live="polite">
                     {`${date.toLocaleString("default", {
                       month: "long",
                     })}, ${date.getFullYear()}`}
                   </header>
                   <nav>
-                    <Button onClick={() => changeMonth(-1)}>
+                    <Button
+                      onClick={() => changeMonth(-1)}
+                      {...label("Previous month")}
+                    >
                       <Up />
                     </Button>
-                    <Button onClick={() => changeMonth(1)}>
+                    <Button
+                      onClick={() => changeMonth(1)}
+                      {...label("Next month")}
+                    >
                       <Down />
                     </Button>
                   </nav>
@@ -116,8 +134,10 @@ const Calendar: FC<CalendarProps> = ({ toggleCalendar }) => {
               </td>
             </tr>
             <tr>
-              {DAY_NAMES.map((dayName) => (
-                <td key={dayName}>{dayName}</td>
+              {DAY_NAMES.map(([shortName, fullName]) => (
+                <th key={shortName} aria-label={fullName} scope="col">
+                  {shortName}
+                </th>
               ))}
             </tr>
           </thead>
@@ -132,6 +152,9 @@ const Calendar: FC<CalendarProps> = ({ toggleCalendar }) => {
                         spotlightEffect(tdRef, true, 2, true);
                       }
                     }}
+                    aria-current={
+                      isCurrentDate && type === "today" ? "date" : undefined
+                    }
                     className={type}
                     onClick={(event) => {
                       if (CELEBRATIONS[date.getMonth() + 1]?.[day]) {

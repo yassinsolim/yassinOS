@@ -1,18 +1,23 @@
 import styled from "styled-components";
 import StyledSidebar from "components/system/StartMenu/Sidebar/StyledSidebar";
+import Button from "styles/common/Button";
+import focusRing from "styles/common/focusRing";
 
 type StyledSidebarButtonProps = {
   $active?: boolean;
 };
 
-const StyledSidebarButton = styled.li<StyledSidebarButtonProps>`
+const StyledSidebarButton = styled(Button)<StyledSidebarButtonProps>`
   border: 1px solid transparent;
   display: flex;
+  font-size: inherit;
   height: ${({ theme }) => theme.sizes.startMenu.sideBar.buttonHeight}px;
   place-content: center;
   place-items: center;
   transition-duration: 150ms;
   width: ${({ theme }) => theme.sizes.startMenu.sideBar.width}px;
+
+  ${focusRing}
 
   &::before {
     border-left: ${({ $active, theme }) =>
@@ -53,7 +58,8 @@ const StyledSidebarButton = styled.li<StyledSidebarButtonProps>`
     }
   }
 
-  ${StyledSidebar}:hover:not(${StyledSidebar}.collapsed) & {
+  ${StyledSidebar}:is(:hover, :has(:focus-visible)):not(${StyledSidebar}.collapsed)
+    & {
     transition: width 300ms;
     transition-timing-function: cubic-bezier(0.15, 1, 0.5, 1);
     width: ${({ theme }) => theme.sizes.startMenu.sideBar.expandedWidth};

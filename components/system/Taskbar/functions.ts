@@ -1,4 +1,4 @@
-import { PREVENT_SCROLL } from "utils/constants";
+import { DIV_BUTTON_PROPS, PREVENT_SCROLL } from "utils/constants";
 
 export const START_BUTTON_TITLE = "Start";
 export const SEARCH_BUTTON_TITLE = "Type here to search";
@@ -12,6 +12,22 @@ export const importCalendar = () =>
 export const importSearch = () => import("components/system/Taskbar/Search");
 export const importStartMenu = () => import("components/system/StartMenu");
 /* eslint-enable @typescript-eslint/explicit-function-return-type */
+
+// a div gets no click from the keyboard, unlike a real button
+export const clickOnEnterOrSpace = (
+  event: React.KeyboardEvent<HTMLElement>
+): void => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.click();
+  }
+};
+
+export const TASKBAR_BUTTON_PROPS = {
+  ...DIV_BUTTON_PROPS,
+  onKeyDown: clickOnEnterOrSpace,
+  tabIndex: 0,
+};
 
 export const maybeCloseTaskbarMenu = (
   { relatedTarget: focusedElement }: React.FocusEvent<HTMLElement>,

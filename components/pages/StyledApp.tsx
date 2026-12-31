@@ -1,18 +1,14 @@
 import { StyleSheetManager, ThemeProvider } from "styled-components";
 import { memo } from "react";
-import { type FeatureBundle, LazyMotion } from "motion/react";
+import { type FeatureBundle, LazyMotion, MotionConfig } from "motion/react";
 import { useSession } from "contexts/session";
 import GlobalStyle from "styles/GlobalStyle";
 import themes from "styles/themes";
 import { DEFAULT_THEME } from "utils/constants";
 
+// a chunk of its own: the desktop is static until a menu or window opens
 const motionFeatures = async (): Promise<FeatureBundle> =>
-  (
-    await import(
-      /* webpackMode: "eager" */
-      "styles/motionFeatures"
-    )
-  ).default;
+  (await import("styles/motionFeatures")).default;
 
 const StyledApp: FC = ({ children }) => {
   const { themeName } = useSession();
@@ -22,7 +18,7 @@ const StyledApp: FC = ({ children }) => {
       <ThemeProvider theme={themes[themeName] || themes[DEFAULT_THEME]}>
         <GlobalStyle />
         <LazyMotion features={motionFeatures} strict>
-          {children}
+          <MotionConfig reducedMotion="user">{children}</MotionConfig>
         </LazyMotion>
       </ThemeProvider>
     </StyleSheetManager>

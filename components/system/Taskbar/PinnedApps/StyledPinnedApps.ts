@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import focusRing from "styles/common/focusRing";
 
 const StyledPinnedApps = styled.ol`
   column-gap: 1px;
@@ -19,6 +20,8 @@ const StyledPinnedApps = styled.ol`
     justify-content: center;
     padding: 0;
     width: ${({ theme }) => theme.sizes.taskbar.button.width}px;
+
+    ${focusRing}
 
     &:hover {
       background-color: ${({ theme }) => theme.colors.taskbar.hover};

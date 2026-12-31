@@ -244,7 +244,7 @@ const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
             </nav>
           </aside>
 
-          <main className="main">
+          <div className="main">
             <section ref={sectionRef.about} className="section">
               <h2 className="label">About</h2>
               <p className="lede">{contact.summary}</p>
@@ -423,7 +423,7 @@ const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
                 </article>
               </div>
             </section>
-          </main>
+          </div>
         </div>
       </div>
     </AppContainer>

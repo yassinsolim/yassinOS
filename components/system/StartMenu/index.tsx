@@ -57,23 +57,33 @@ const StartMenu: FC<StartMenuProps> = ({ toggleStartMenu }) => {
   const startMenuTransition = useTaskbarItemTransition(startMenu.maxHeight);
   const { height } =
     (startMenuTransition.variants?.active as StyleVariant) ?? {};
+  const returningFocus = useRef(false);
+  const closeToStartButton = (): void => {
+    returningFocus.current = true;
+    getNavButtonByTitle(START_BUTTON_TITLE)?.focus(PREVENT_SCROLL);
+    returningFocus.current = false;
+    toggleStartMenu(false);
+  };
 
   return (
     <StyledStartMenu
       ref={focusOnRenderCallback}
       $showScrolling={showScrolling}
+      aria-label="Start menu"
       id="startMenu"
-      onBlurCapture={(event) =>
-        maybeCloseTaskbarMenu(
-          event,
-          menuRef.current,
-          toggleStartMenu,
-          undefined,
-          START_BUTTON_TITLE
-        )
-      }
+      onBlurCapture={(event) => {
+        if (!returningFocus.current) {
+          maybeCloseTaskbarMenu(
+            event,
+            menuRef.current,
+            toggleStartMenu,
+            undefined,
+            START_BUTTON_TITLE
+          );
+        }
+      }}
       onKeyDown={({ key }) => {
-        if (key === "Escape") toggleStartMenu(false);
+        if (key === "Escape") closeToStartButton();
         else if (key.length === 1) {
           toggleStartMenu(false);
 

@@ -1,5 +1,6 @@
 import styled from "styled-components";
 import Button from "styles/common/Button";
+import focusRing from "styles/common/focusRing";
 
 type StyledTaskbarButtonProps = {
   $active: boolean;
@@ -18,6 +19,8 @@ const StyledTaskbarButton = styled(Button)<StyledTaskbarButtonProps>`
   place-content: center;
   place-items: center;
   position: absolute;
+
+  ${focusRing}
 
   && {
     width: ${({ theme }) => theme.sizes.taskbar.button.width}px;

@@ -1,8 +1,11 @@
 import { memo } from "react";
-import { importAIChat } from "components/system/Taskbar/functions";
+import {
+  importAIChat,
+  TASKBAR_BUTTON_PROPS,
+} from "components/system/Taskbar/functions";
 import { AIIcon } from "components/system/Taskbar/AI/icons";
 import StyledAIButton from "components/system/Taskbar/AI/StyledAIButton";
-import { AI_TITLE, AI_WINDOW_ID, DIV_BUTTON_PROPS } from "utils/constants";
+import { AI_TITLE, AI_WINDOW_ID } from "utils/constants";
 import { label } from "utils/functions";
 import useTaskbarContextMenu from "components/system/Taskbar/useTaskbarContextMenu";
 import { useSession } from "contexts/session";
@@ -19,11 +22,12 @@ const AIButton: FC<AIButtonProps> = ({ aiVisible, toggleAI }) => {
 
   return (
     <StyledAIButton
+      aria-expanded={aiVisible}
       onClick={() => {
         toggleAI();
         if (aiVisible) removeFromStack(AI_WINDOW_ID);
       }}
-      {...DIV_BUTTON_PROPS}
+      {...TASKBAR_BUTTON_PROPS}
       {...label(AI_TITLE)}
       {...useTaskbarContextMenu()}
       {...menuPreloadHandler}
