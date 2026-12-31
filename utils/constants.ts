@@ -385,6 +385,7 @@ export const PACKAGE_DATA = {
     url: "https://yassin.app",
   },
   description: "Desktop environment in the browser",
+  homepage: "https://os.yassin.app",
   license: "MIT",
   version: "2.0.0",
 };

@@ -18,7 +18,7 @@ import {
   isDynamicIcon,
 } from "utils/functions";
 
-const { alias, author, description } = PACKAGE_DATA;
+const { alias, description, homepage } = PACKAGE_DATA;
 
 const Metadata: FC = () => {
   const [title, setTitle] = useState(alias);
@@ -145,14 +145,14 @@ const Metadata: FC = () => {
       <meta content={description} name="description" />
       <meta content={alias} property="og:title" />
       <meta content="website" property="og:type" />
-      <meta content={author.url} property="og:url" />
+      <meta content={homepage} property="og:url" />
       <meta
-        content={`${author.url}/Users/Public/Pictures/Wallpapers/Landscape-1.jpg`}
+        content={`${homepage}/Users/Public/Pictures/Wallpapers/Landscape-1.jpg`}
         property="og:image"
       />
       <meta content={description} property="og:description" />
       <link
-        href={`${author.url}/rss.xml`}
+        href={`${homepage}/rss.xml`}
         rel="alternate"
         title={`RSS Feed for ${alias}`}
         type="application/rss+xml"
