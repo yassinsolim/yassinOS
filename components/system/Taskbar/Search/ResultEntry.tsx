@@ -53,18 +53,21 @@ const ResultEntry: FC<ResultEntryProps> = ({
   );
   const baseName = useMemo(() => basename(url, SHORTCUT_EXTENSION), [url]);
   const name = useMemo(() => {
-    let text = baseName;
+    const matchIndex = searchTerm
+      ? baseName.toLowerCase().indexOf(searchTerm.toLowerCase())
+      : -1;
 
-    try {
-      text = text.replace(
-        new RegExp(`(${searchTerm})`, "i"),
-        "<span>$1</span>"
-      );
-    } catch {
-      // Ignore failure to wrap search text
-    }
+    if (matchIndex === -1) return baseName;
 
-    return text;
+    const matchEnd = matchIndex + searchTerm.length;
+
+    return (
+      <>
+        {baseName.slice(0, matchIndex)}
+        <span>{baseName.slice(matchIndex, matchEnd)}</span>
+        {baseName.slice(matchEnd)}
+      </>
+    );
   }, [baseName, searchTerm]);
   const isYTUrl = useMemo(
     () => (info?.url ? isYouTubeUrl(info.url) : false),
@@ -174,7 +177,7 @@ const ResultEntry: FC<ResultEntryProps> = ({
           src={info?.icon}
         />
         <SubIcons
-          alt={name}
+          alt={baseName}
           icon={info?.icon}
           imgSize={details ? 32 : 16}
           showShortcutIcon={false}
@@ -182,12 +185,7 @@ const ResultEntry: FC<ResultEntryProps> = ({
           view="icon"
         />
         <figcaption>
-          <h1
-            // eslint-disable-next-line react/no-danger
-            dangerouslySetInnerHTML={{
-              __html: name,
-            }}
-          />
+          <h1>{name}</h1>
           {details && stats && (
             <>
               <h2>

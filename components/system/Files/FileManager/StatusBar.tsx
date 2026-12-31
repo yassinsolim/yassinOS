@@ -49,31 +49,37 @@ const StatusBar: FC<StatusBarProps> = ({
   const statusBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const updateSelectedSize = async (): Promise<void> =>
-      setSelectedSize(
-        await selected.reduce(async (totalSize, file) => {
-          const currentSize = await totalSize;
+    let canceled = false;
+    const updateSelectedSize = async (): Promise<void> => {
+      const newSelectedSize = await selected.reduce(async (totalSize, file) => {
+        const currentSize = await totalSize;
 
-          if (currentSize === UNCALCULATED_SIZE) return UNCALCULATED_SIZE;
+        if (currentSize === UNCALCULATED_SIZE) return UNCALCULATED_SIZE;
 
-          const path = join(directory, file);
+        const path = join(directory, file);
 
-          try {
-            if (await exists(path)) {
-              return (await lstat(path)).isDirectory()
-                ? UNCALCULATED_SIZE
-                : (currentSize === UNKNOWN_SIZE ? 0 : currentSize) +
-                    (await stat(path)).size;
-            }
-          } catch {
-            // Ignore errors getting file sizes
+        try {
+          if (await exists(path)) {
+            return (await lstat(path)).isDirectory()
+              ? UNCALCULATED_SIZE
+              : (currentSize === UNKNOWN_SIZE ? 0 : currentSize) +
+                  (await stat(path)).size;
           }
+        } catch {
+          // Ignore errors getting file sizes
+        }
 
-          return totalSize;
-        }, Promise.resolve(UNKNOWN_SIZE))
-      );
+        return totalSize;
+      }, Promise.resolve(UNKNOWN_SIZE));
+
+      if (!canceled) setSelectedSize(newSelectedSize);
+    };
 
     updateSelectedSize();
+
+    return () => {
+      canceled = true;
+    };
   }, [directory, exists, lstat, selected, stat]);
 
   useLayoutEffect(() => {

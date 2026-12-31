@@ -50,24 +50,34 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
     processing.current = false;
     closeWithTransition(id);
   }, [closeWithTransition, id]);
-  const processObjectReader = useCallback(
-    ([reader, ...remainingReaders]: ObjectReaders) => {
-      const isComplete = remainingReaders.length === 0;
+  const processObjectReaders = useCallback(
+    (readers: ObjectReaders) => {
+      const pendingReaders = new Set(readers);
 
-      reader.read().then(() => {
-        setProgress((currentProgress) => currentProgress + 1);
+      readers.forEach((reader) =>
+        reader
+          .read()
+          .catch(() => {
+            // An entry which failed doesn't stop the others
+          })
+          .then(() => {
+            if (!processing.current) return;
 
-        if (isComplete) {
-          reader.done?.();
-          completeTransfer();
-        } else {
-          const [{ directory, name: nextName }] = remainingReaders;
+            pendingReaders.delete(reader);
+            setProgress((currentProgress) => currentProgress + 1);
 
-          setCurrentTransfer([directory, { name: nextName } as File]);
-        }
-      });
+            const [nextReader] = pendingReaders;
 
-      if (!isComplete) processObjectReader(remainingReaders);
+            if (nextReader) {
+              const { directory, name: nextName } = nextReader;
+
+              setCurrentTransfer([directory, { name: nextName } as File]);
+            } else {
+              reader.done?.();
+              completeTransfer();
+            }
+          })
+      );
     },
     [completeTransfer]
   );
@@ -90,6 +100,8 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
       reader.addEventListener(
         "loadend",
         () => {
+          if (!processing.current) return;
+
           if (remainingReaders.length > 0) {
             processFileReader(remainingReaders);
           } else {
@@ -105,9 +117,9 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
   );
   const totalTransferSize = useMemo(
     () =>
-      isFileReaders(fileReaders)
+      (isFileReaders(fileReaders)
         ? fileReaders.reduce((acc, [{ size = 0 }]) => acc + size, 0)
-        : fileReaders?.length || Number.POSITIVE_INFINITY,
+        : fileReaders?.length) || Number.POSITIVE_INFINITY,
     [fileReaders]
   );
   const closeOnEscape = useCloseOnEscape(id);
@@ -124,7 +136,7 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
             const [{ directory, name: firstName }] = fileReaders;
 
             setCurrentTransfer([directory, { name: firstName } as File]);
-            processObjectReader(fileReaders);
+            processObjectReaders(fileReaders);
           }
         } else {
           closeWithTransition(id);
@@ -138,7 +150,7 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
     fileReaders,
     id,
     processFileReader,
-    processObjectReader,
+    processObjectReaders,
     url,
   ]);
 
@@ -156,6 +168,8 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
   useEffect(
     () => () => {
       if (closing && processing.current) {
+        processing.current = false;
+
         if (isFileReaders(fileReaders)) {
           // eslint-disable-next-line unicorn/no-unreadable-array-destructuring
           fileReaders.forEach(([, , reader]) => reader.abort());
@@ -182,6 +196,7 @@ const Transfer: FC<ComponentProcessProps> = ({ id }) => {
       <div>
         <h2>{cd ? `To '${cd}'` : ""}</h2>
         <progress
+          aria-label={`${actionName} progress`}
           max={totalTransferSize}
           value={
             totalTransferSize === Number.POSITIVE_INFINITY

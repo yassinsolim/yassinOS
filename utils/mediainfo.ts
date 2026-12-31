@@ -11,10 +11,15 @@ const getMediaInfo = async <T extends FormatType>(
   });
 };
 
+const chunkReader =
+  (file: Buffer) =>
+  (size: number, offset: number): Uint8Array =>
+    file.subarray(offset, offset + size);
+
 export const analyzeFileToText = async (file: Buffer): Promise<string> =>
   (await getMediaInfo("text")).analyzeData(
     () => file.length,
-    () => file
+    chunkReader(file)
   );
 
 export const analyzeFileToObject = async (
@@ -23,8 +28,5 @@ export const analyzeFileToObject = async (
   (
     await (
       await getMediaInfo("object")
-    ).analyzeData(
-      () => file.length,
-      () => file
-    )
+    ).analyzeData(() => file.length, chunkReader(file))
   ).media;

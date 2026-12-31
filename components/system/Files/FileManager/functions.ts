@@ -147,7 +147,11 @@ export const sortFiles = (
   const sortFunctionMap: Record<string, SortFunction> = {
     date: sortByDate(directory),
     name: sortByName,
-    size: sortBySize,
+    size: ([aName, aStats], [bName, bStats]) =>
+      sortBySize(
+        [join(directory, aName), aStats],
+        [join(directory, bName), bStats]
+      ),
     type: sortByType,
   };
 

@@ -43,7 +43,7 @@ const OpenWithEntry: FC<OpenWithEntryProps> = ({
   title,
 }) => (
   <li className={selected ? "selected" : ""}>
-    <Button onClick={onClick}>
+    <Button aria-pressed={selected} onClick={onClick}>
       <figure>
         <Icon alt={title} displaySize={24} imgSize={32} src={icon} />
         <figcaption>{title}</figcaption>
@@ -92,6 +92,9 @@ const OpenWith: FC<ComponentProcessProps> = ({ id }) => {
     [runApp]
   );
   const closeOnEscape = useCloseOnEscape(id);
+  const openWithRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => openWithRef.current?.focus(PREVENT_SCROLL), []);
 
   useEffect(() => {
     const isForeground = foregroundId === id;
@@ -110,9 +113,7 @@ const OpenWith: FC<ComponentProcessProps> = ({ id }) => {
 
   return (
     <StyledOpenWith
-      ref={(element) => {
-        element?.focus(PREVENT_SCROLL);
-      }}
+      ref={openWithRef}
       onContextMenu={haltEvent}
       {...closeOnEscape}
     >
@@ -151,7 +152,9 @@ const OpenWith: FC<ComponentProcessProps> = ({ id }) => {
         </StyledOpenWithList>
       </div>
       <nav>
-        <Button onClick={() => runApp(selectedPid)}>OK</Button>
+        <Button disabled={!selectedPid} onClick={() => runApp(selectedPid)}>
+          OK
+        </Button>
       </nav>
     </StyledOpenWith>
   );

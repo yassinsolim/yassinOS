@@ -37,28 +37,34 @@ const Webamp: FC<ComponentProcessProps> = ({ id }) => {
   );
   const { zIndex, ...focusableProps } = useFocusable(id, focusEvents);
   const getUrlOptions = useCallback(async (): Promise<Options> => {
-    if (url) {
-      const extension = getExtension(url);
+    try {
+      if (url) {
+        const extension = getExtension(url);
 
-      if (AUDIO_PLAYLIST_EXTENSIONS.has(extension)) {
-        const initialTracks = await tracksFromPlaylist(
-          (await readFile(url)).toString(),
-          extension,
-          basename(url, extname(url))
-        );
+        if (AUDIO_PLAYLIST_EXTENSIONS.has(extension)) {
+          const initialTracks = await tracksFromPlaylist(
+            (await readFile(url)).toString(),
+            extension,
+            basename(url, extname(url))
+          );
 
-        return initialTracks.length > 0 ? { initialTracks } : {};
+          return initialTracks.length > 0 ? { initialTracks } : {};
+        }
+
+        if (extension === ".mp3") {
+          return {
+            initialTracks: [
+              await parseTrack(await readFile(url), basename(url)),
+            ],
+          };
+        }
+
+        if (extension === ".wsz") {
+          return { initialSkin: { url: bufferToUrl(await readFile(url)) } };
+        }
       }
-
-      if (extension === ".mp3") {
-        return {
-          initialTracks: [await parseTrack(await readFile(url), basename(url))],
-        };
-      }
-
-      if (extension === ".wsz") {
-        return { initialSkin: { url: bufferToUrl(await readFile(url)) } };
-      }
+    } catch {
+      // Open the player without the file if it can't be read
     }
 
     return {};

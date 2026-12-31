@@ -215,6 +215,8 @@ class Demo {
   }
 
   setup(models) {
+    if (this.destroyed) return;
+
     this.shuffledModelIds = models.model_names
       .map((_, i) => [Math.random(), i])
       .sort()
@@ -225,7 +227,7 @@ class Demo {
 
     this.guesture = null;
 
-    setInterval(() => this.switchModel(1), 20 * 1000);
+    this.switchModelInterval = setInterval(() => this.switchModel(1), 20 * 1000);
 
     requestAnimationFrame(() => this.render());
   }
@@ -292,6 +294,8 @@ class Demo {
   }
 
   render() {
+    if (this.destroyed) return;
+
     for (let i = 0; i < this.stepPerFrame; ++i) {
       this.ca.step();
     }
@@ -304,6 +308,11 @@ class Demo {
     twgl.bindFramebufferInfo(this.gl);
     this.ca.draw(this.getViewSize(), "color");
     requestAnimationFrame(() => this.render());
+  }
+
+  destroy() {
+    this.destroyed = true;
+    clearInterval(this.switchModelInterval);
   }
 }
 

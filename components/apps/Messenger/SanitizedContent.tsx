@@ -3,6 +3,7 @@ import { memo, useMemo } from "react";
 import {
   convertImageLinksToHtml,
   convertNewLinesToBreaks,
+  escapeHtml,
 } from "components/apps/Messenger/functions";
 
 const SanitizedContent: FC<{ content: string; decrypted: boolean }> = ({
@@ -12,7 +13,7 @@ const SanitizedContent: FC<{ content: string; decrypted: boolean }> = ({
   const decryptedContent = useMemo(
     () =>
       decrypted
-        ? convertImageLinksToHtml(convertNewLinesToBreaks(content))
+        ? convertImageLinksToHtml(convertNewLinesToBreaks(escapeHtml(content)))
         : "",
     [content, decrypted]
   );

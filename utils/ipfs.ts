@@ -82,9 +82,9 @@ export const getIpfsFileName = async (
   ipfsData: Buffer
 ): Promise<string> => {
   const { hostname, pathname, searchParams } = new URL(ipfsUrl);
-  const fileName = searchParams.get("filename");
+  const fileName = searchParams.get("filename")?.split("/").pop();
 
-  if (fileName) return fileName;
+  if (fileName && fileName !== "." && fileName !== "..") return fileName;
 
   const { fileTypeFromBuffer } = await import("file-type");
   const { ext = "" } = (await fileTypeFromBuffer(ipfsData)) || {};
@@ -93,9 +93,16 @@ export const getIpfsFileName = async (
   return `${fullPath.split("/").filter(Boolean).join("_")}${ext ? `.${ext}` : ""}`;
 };
 
-export const getIpfsResource = async (ipfsUrl: string): Promise<Buffer> => {
-  let response: Response | undefined;
-  const requestOptions = {
+const fetchIpfsResource = async (
+  ipfsUrl: string,
+  notCurrent?: boolean
+): Promise<Response> => {
+  const gatewayUrl = await getIpfsGatewayUrl(ipfsUrl, notCurrent);
+
+  // An empty URL would fetch the current page
+  if (!gatewayUrl) throw new Error("No IPFS gateway available");
+
+  return fetch(gatewayUrl, {
     ...HIGH_PRIORITY_REQUEST,
     cache: "no-cache",
     credentials: "omit",
@@ -104,20 +111,24 @@ export const getIpfsResource = async (ipfsUrl: string): Promise<Buffer> => {
     referrerPolicy: "no-referrer",
     // eslint-disable-next-line unicorn/no-null
     window: null,
-  } as RequestInit;
+  } as RequestInit);
+};
+
+export const getIpfsResource = async (ipfsUrl: string): Promise<Buffer> => {
+  let response: Response;
 
   try {
-    response = await fetch(await getIpfsGatewayUrl(ipfsUrl), requestOptions);
+    response = await fetchIpfsResource(ipfsUrl);
   } catch (error) {
-    if ((error as Error).message === "Failed to fetch") {
-      response = await fetch(
-        await getIpfsGatewayUrl(ipfsUrl, true),
-        requestOptions
-      );
-    }
+    // Network failures are a TypeError, whatever the browser's message is
+    if (!(error instanceof TypeError)) throw error;
+
+    response = await fetchIpfsResource(ipfsUrl, true);
   }
 
-  return response instanceof Response
-    ? Buffer.from(await response.arrayBuffer())
-    : Buffer.from("");
+  if (!response.ok) {
+    throw new Error(`IPFS gateway responded with ${response.status}`);
+  }
+
+  return Buffer.from(await response.arrayBuffer());
 };

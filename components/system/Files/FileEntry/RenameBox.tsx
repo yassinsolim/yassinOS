@@ -74,7 +74,10 @@ const RenameBox: FC<RenameBoxProps> = ({
       onBlurCapture={saveRename}
       onClick={haltEvent}
       onDragStart={haltEvent}
-      onKeyDown={({ key }) => {
+      onKeyDown={({ key, nativeEvent: { isComposing } }) => {
+        // Enter and Escape belong to the input method while it's composing
+        if (isComposing) return;
+
         if (key === "Enter") saveRename();
         else if (key === "Escape") setRenaming("");
       }}

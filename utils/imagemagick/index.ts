@@ -34,10 +34,13 @@ export const convert = async (
 
         if (output) printLn?.(output);
 
-        returnFiles.push([
-          join(dirname(fileName), newName),
-          await blobToBuffer(image?.blob),
-        ]);
+        // A failed conversion has no output file
+        if (image) {
+          returnFiles.push([
+            join(dirname(fileName), newName),
+            await blobToBuffer(image.blob),
+          ]);
+        }
       })
     );
   }

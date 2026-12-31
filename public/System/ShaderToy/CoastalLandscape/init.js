@@ -1,4 +1,5 @@
 globalThis.effectInit = (canvas) => {
+  var stopped = false;
   var gShaderToy = null;
 
   function ShaderToy() {
@@ -65,6 +66,8 @@ globalThis.effectInit = (canvas) => {
     }
 
     function renderLoop2(frameTime) {
+      if (stopped) return;
+
       nextFrame();
 
       if (frameTime !== undefined) {
@@ -211,7 +214,7 @@ globalThis.effectInit = (canvas) => {
       gShaderToy.resetTime();
     } else {
       gShaderToy.Compile(function (worked) {
-        if (!worked) return;
+        if (!worked || stopped) return;
 
         if (gShaderToy.mIsPaused) {
           gShaderToy.Stop();
@@ -257,4 +260,8 @@ globalThis.effectInit = (canvas) => {
   }
 
   watchInit();
+
+  return () => {
+    stopped = true;
+  };
 };
