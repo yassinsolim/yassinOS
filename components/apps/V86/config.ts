@@ -1,6 +1,9 @@
 export const BOOT_CD_FD_HD = 0x213;
 export const BOOT_FD_CD_HD = 0x231;
 
+// v86 can't address the 4 GB that a reported 32 GB would ask for
+export const MAX_DEVICE_MEMORY = 8;
+
 export const config = {
   autostart: true,
   bios: { url: "/Program Files/Virtual x86/bios/seabios.bin" },

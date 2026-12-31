@@ -34,7 +34,7 @@ export const bufferToBlob = (buffer: Buffer, type?: string): Blob =>
 
 export const bufferToUrl = (buffer: Buffer, mimeType?: string): string =>
   mimeType === "image/svg+xml"
-    ? `data:${mimeType};base64,${window.btoa(buffer.toString())}`
+    ? `data:${mimeType};base64,${buffer.toString("base64")}`
     : URL.createObjectURL(bufferToBlob(buffer, mimeType));
 
 const RESIZE_IMAGE_TIMEOUT_SECONDS = 60;
@@ -56,11 +56,16 @@ export const resizeImage = async (
       .createElement("canvas")
       .transferControlToOffscreen();
 
-    worker.addEventListener("message", ({ data }: { data: Blob }) => {
+    const finish = (result: Blob): void => {
       clearTimeout(timeoutHandle);
-      resolve(data instanceof Blob ? data : blob);
+      resolve(result);
       worker.terminate();
-    });
+    };
+
+    worker.addEventListener("message", ({ data }: { data: Blob }) =>
+      finish(data instanceof Blob ? data : blob)
+    );
+    worker.addEventListener("error", () => finish(blob));
     worker.postMessage({ blob, canvas, maxDimension }, [canvas]);
   });
 
@@ -85,6 +90,14 @@ export const getExtension = (url: string): string => {
 
   return ext.toLowerCase();
 };
+
+export const escapeHtml = (unsafeHtml: string): string =>
+  unsafeHtml
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 
 export const sendMouseClick = (target: HTMLElement, count = 1): void => {
   if (count === 0) return;
@@ -846,9 +859,13 @@ export const getUrlOrSearch = async (input: string): Promise<URL> => {
       return new URL(await getIpfsGatewayUrl(url.href));
     }
 
+    // A script URL would run in the OS origin, so search for it instead
+    // eslint-disable-next-line no-script-url, sonarjs/code-eval
+    if (url.protocol === "javascript:") throw new Error("Unsupported protocol");
+
     return url;
   } catch {
-    return new URL(`${GOOGLE_SEARCH_QUERY}${input}`);
+    return new URL(`${GOOGLE_SEARCH_QUERY}${encodeURIComponent(input)}`);
   }
 };
 

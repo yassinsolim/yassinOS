@@ -121,7 +121,11 @@ const useIsolatedContentWindow = (
 
     newContentWindow.addEventListener("click", focusContentWindow);
     newContentWindow.addEventListener("focus", focusContentWindow);
-    newContentWindow.addEventListener("blur", () => setForegroundId(""));
+    newContentWindow.addEventListener("blur", () =>
+      setForegroundId((currentForegroundId) =>
+        currentForegroundId === id ? "" : currentForegroundId
+      )
+    );
     newContentWindow.addEventListener("dragover", onDragOver);
     newContentWindow.addEventListener("drop", onDrop);
 
@@ -145,19 +149,15 @@ const useIsolatedContentWindow = (
   }, [contentWindow, focusFunction, foregroundId, id, maximized, withCanvas]);
 
   useEffect(() => {
-    if (!container) {
-      const getContainer = (): void => {
-        requestAnimationFrame(() => {
-          if (containerRef.current) {
-            setContainer(containerRef.current);
-          } else {
-            getContainer();
-          }
-        });
-      };
+    let frame = 0;
+    const getContainer = (): void => {
+      if (containerRef.current) setContainer(containerRef.current);
+      else frame = requestAnimationFrame(getContainer);
+    };
 
-      getContainer();
-    }
+    if (!container) frame = requestAnimationFrame(getContainer);
+
+    return () => cancelAnimationFrame(frame);
   }, [container, containerRef]);
 
   return useMemo(

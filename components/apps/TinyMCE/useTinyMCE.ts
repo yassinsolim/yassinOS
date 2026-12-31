@@ -77,16 +77,13 @@ const useTinyMCE = ({
             timeout: 5000,
             type: "success",
           };
-          const saveUrl = url || DEFAULT_SAVE_PATH;
+          const saveUrl =
+            getExtension(url) === ".rtf"
+              ? `${url.slice(0, -".rtf".length)}.whtml`
+              : url || DEFAULT_SAVE_PATH;
 
           try {
-            await writeFile(
-              getExtension(saveUrl) === ".rtf"
-                ? saveUrl.replace(".rtf", ".whtml")
-                : saveUrl,
-              editor.getContent(),
-              true
-            );
+            await writeFile(saveUrl, editor.getContent(), true);
             updateFolder(dirname(saveUrl), basename(saveUrl));
             updateTitle(saveUrl);
           } catch {

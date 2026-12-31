@@ -1,6 +1,6 @@
 import { type QuickJSContext } from "quickjs-emscripten";
 
-type Output = string | number | object;
+type Output = boolean | number | object | string | undefined;
 
 const addConsole = (
   vm: QuickJSContext,
@@ -29,30 +29,37 @@ export const runJs = async (
   code: string,
   printLn: (message: string) => void
 ): Promise<void> => {
+  if (!code) return;
+
   const { getQuickJS } = await import("quickjs-emscripten");
   const vm = (await getQuickJS()).newContext();
   const printOutput = (output: Output): void => {
-    if (typeof output === "string" || typeof output === "number") {
-      printLn(output.toString());
-    } else if (typeof output === "object") {
+    if (typeof output === "object") {
       printLn(JSON.stringify(output));
+    } else if (output !== undefined) {
+      printLn(output.toString());
     }
   };
 
-  if (!code) return;
+  try {
+    addConsole(vm, printOutput);
+    addWindow(vm);
 
-  addConsole(vm, printOutput);
-  addWindow(vm);
+    const result = vm.evalCode(code);
 
-  const result = vm.evalCode(code);
+    if (result.error) {
+      const { message, name, stack } = vm.dump(result.error) as Error;
 
-  if (result.error) {
-    const { message, name, stack } = vm.dump(result.error) as Error;
+      result.error.dispose();
+      printOutput(`${name}: ${message}\n${stack}`);
+    } else {
+      const output = vm.dump(result.value) as Output;
 
-    printOutput(`${name}: ${message}\n${stack}`);
-    result.error.dispose();
-  } else {
-    printOutput(vm.dump(result.value) as Output);
-    result.value.dispose();
+      // Reading a Promise already disposes it
+      if (result.value.alive) result.value.dispose();
+      printOutput(output);
+    }
+  } finally {
+    vm.dispose();
   }
 };

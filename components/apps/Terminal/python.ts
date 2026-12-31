@@ -7,7 +7,7 @@ type Pyodide = {
       checkIntegrity?: boolean;
     }
   ) => Promise<void>;
-  runPythonAsync: (code: string) => Promise<string>;
+  runPythonAsync: (code: string) => Promise<unknown>;
 };
 
 type PyError = Error & { message: string };
@@ -51,11 +51,10 @@ export const runPython = async (
         getVersion ? versionCommand : captureStdOut + code
       );
 
-      if (!result) {
-        result = await window.pyodide.runPythonAsync("sys.stdout.getvalue()");
-      }
+      // Falsy results, such as 0 and False, are printed too
+      result ??= await window.pyodide.runPythonAsync("sys.stdout.getvalue()");
 
-      if (result) printLn(result);
+      if (result !== "") printLn(String(result));
     } catch (error) {
       const { message } = error as PyError;
 

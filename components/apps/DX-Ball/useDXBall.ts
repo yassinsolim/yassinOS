@@ -10,7 +10,7 @@ import { cleanUpGlobals } from "utils/globals";
 
 declare global {
   interface Window {
-    DXBall: {
+    DXBall?: {
       close: () => void;
       init: (
         loadedFunction: () => void,
@@ -28,6 +28,7 @@ const useDXBall = ({ id, setLoading }: ContainerHookProps): void => {
   const { closing, libs = [] } = process || {};
   const records = useRef("");
   const libLoadingRef = useRef(true);
+  const closedRef = useRef(false);
 
   useEffect(() => {
     readFile(SAVE_PATH)
@@ -44,6 +45,11 @@ const useDXBall = ({ id, setLoading }: ContainerHookProps): void => {
       libLoadingRef.current = false;
 
       loadFiles(libs, undefined, true).then(() => {
+        if (closedRef.current) {
+          cleanUpGlobals(DX_BALL_GLOBALS);
+          return;
+        }
+
         window.DXBall?.init(
           () => setLoading(false),
           (name, score) => {
@@ -72,7 +78,8 @@ const useDXBall = ({ id, setLoading }: ContainerHookProps): void => {
   useEffect(
     () => () => {
       if (!libLoadingRef.current && closing) {
-        window.DXBall.close();
+        closedRef.current = true;
+        window.DXBall?.close();
         setTimeout(
           () => cleanUpGlobals(DX_BALL_GLOBALS),
           TRANSITIONS_IN_MILLISECONDS.WINDOW

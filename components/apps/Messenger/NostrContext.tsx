@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -33,6 +34,7 @@ const NostrProviderFC: FC<{ relayUrls: string[] }> = ({
     {}
   );
   const [knownRelays, setKnownRelays] = useState<string[]>([]);
+  const connections = useRef<{ connection: Promise<void>; relay: Relay }[]>([]);
   const disconnectToRelays = useCallback((urls: string[]) => {
     if (urls.length === 0) return;
 
@@ -67,7 +69,12 @@ const NostrProviderFC: FC<{ relayUrls: string[] }> = ({
           )
         );
         relay.on("error", console.error);
-        relay.connect();
+        connections.current.push({
+          connection: relay.connect().catch(() => {
+            // The error listener above reports failures
+          }),
+          relay,
+        });
       }),
     [connectedRelays]
   );
@@ -90,6 +97,18 @@ const NostrProviderFC: FC<{ relayUrls: string[] }> = ({
 
     setKnownRelays(relayUrls);
   }, [connectToRelays, disconnectToRelays, knownRelays, relayUrls]);
+
+  useEffect(
+    () => () => {
+      connections.current.forEach(({ connection, relay }) => {
+        relay.close();
+        // Closing does nothing while connecting, so close it again afterwards
+        connection.then(() => relay.close());
+      });
+      connections.current = [];
+    },
+    []
+  );
 
   return (
     <NostrContext

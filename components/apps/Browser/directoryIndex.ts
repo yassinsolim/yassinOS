@@ -1,6 +1,10 @@
 import { basename } from "path";
 import extensions from "components/system/Files/FileEntry/extensions";
-import { getExtension, getTZOffsetISOString } from "utils/functions";
+import {
+  escapeHtml,
+  getExtension,
+  getTZOffsetISOString,
+} from "utils/functions";
 import { ROOT_NAME } from "utils/constants";
 
 export type DirectoryEntries = {
@@ -97,6 +101,21 @@ const formatDate = (timestamp?: number): string =>
         .slice(0, -3)
     : "";
 
+/** Encodes each segment, so names with `#`, `?` or `%` stay in the path. */
+export const encodePath = (path: string): string =>
+  path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+export const decodePath = (path: string): string => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+};
+
 export const createDirectoryIndex = (
   url: string,
   origin: string,
@@ -106,14 +125,14 @@ export const createDirectoryIndex = (
   <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
   <html xmlns="http://www.w3.org/1999/xhtml">
     <head>
-      <title>Index of ${url}</title>
+      <title>Index of ${escapeHtml(url)}</title>
       <style>
         a:visited { color: #00e; }
         img { display: block; }
       </style>
     </head>
     <body>
-      <h1>Index of ${url}</h1>
+      <h1>Index of ${escapeHtml(url)}</h1>
       <table>
         <tr>
           <th valign="top"><img decoding="async" src="${DIRECTORY_INDEX_ICON_PATH}/blank.gif" alt="[ICO]" /></th>
@@ -134,20 +153,21 @@ export const createDirectoryIndex = (
               : href === "/"
                 ? ROOT_NAME
                 : basename(href);
+            const link = `${origin}${encodePath(href)}`;
 
             return `
               <tr>
                 <td valign="top">
-                  <a href="${origin}${href}" type=${linkType}>
+                  <a href="${link}" type=${linkType}>
                     <img decoding="async" src="${DIRECTORY_INDEX_ICON_PATH}/${entryIcon}.gif" alt="[${altIconMap[entryIcon] || alt || "   "}]">
                   </a>
                 </td>
                 <td>
-                  <a href="${origin}${href}" type=${linkType}>${name}${entryIcon === "folder" ? "/" : ""}</a>
+                  <a href="${link}" type=${linkType}>${escapeHtml(name)}${entryIcon === "folder" ? "/" : ""}</a>
                 </td>
                 <td align="right">${formatDate(modified)}</td>
                 <td align="right">${formatSize(size)}</td>
-                <td>${description || "&nbsp;"}</td>
+                <td>${description ? escapeHtml(description) : "&nbsp;"}</td>
               </tr>`;
           })
           .join("")}

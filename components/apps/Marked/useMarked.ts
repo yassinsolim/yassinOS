@@ -4,7 +4,7 @@ import { type ContainerHookProps } from "components/system/Apps/AppContainer";
 import useTitle from "components/system/Window/useTitle";
 import { useFileSystem } from "contexts/fileSystem";
 import { useProcesses } from "contexts/process";
-import { loadFiles } from "utils/functions";
+import { haltEvent, loadFiles } from "utils/functions";
 import { useLinkHandler } from "hooks/useLinkHandler";
 
 export type MarkedOptions = {
@@ -51,18 +51,26 @@ const useMarked = ({
           mangle: false,
         })
       );
-      container
-        .querySelectorAll("a")
-        .forEach((link) =>
-          link.addEventListener("click", (event) =>
+      container.querySelectorAll("a").forEach((link) =>
+        link.addEventListener("click", (event) => {
+          const href = link.getAttribute("href") || "";
+
+          if (href.startsWith("#")) {
+            // Opening this link would load another copy of the OS
+            haltEvent(event);
+            container
+              .querySelector(`#${CSS.escape(href.slice(1))}`)
+              ?.scrollIntoView();
+          } else {
             openLink(
               event,
               link.href || "",
               link.pathname,
               link.textContent || ""
-            )
-          )
-        );
+            );
+          }
+        })
+      );
       container.scrollTop = 0;
     }
 

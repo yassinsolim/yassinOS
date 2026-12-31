@@ -91,7 +91,7 @@ const processGit = async (
       const dirName =
         (options.url as string)
           ?.split("/")
-          .pop()
+          .findLast(Boolean)
           ?.replace(/\.git$/, "") || "";
 
       if (dirName) {

@@ -101,15 +101,19 @@ export const useNostrEvents = ({
 export const useNip05 = (): NIP05Result => {
   const [nip05, setNip05] = useState<NIP05Result>();
   const updateNip05 = useCallback(async (url: string): Promise<boolean> => {
-    const nostrJson = await fetch(url);
+    try {
+      const nostrJson = await fetch(url);
 
-    if (nostrJson.ok) {
-      const { names = {} } = ((await nostrJson.json()) as NIP05Result) || {};
+      if (nostrJson.ok) {
+        const { names = {} } = ((await nostrJson.json()) as NIP05Result) || {};
 
-      setNip05({ names });
+        setNip05({ names });
+      }
+
+      return nostrJson.ok;
+    } catch {
+      return false;
     }
-
-    return nostrJson.ok;
   }, []);
   const fetchNip05Json = useCallback(async (): Promise<void> => {
     if (!(await updateNip05(BASE_NIP05_URL))) {
@@ -209,7 +213,9 @@ export const useUnreadStatus = (id: string, unreadCount: number): void => {
 
   useEffect(() => {
     if (unreadCount > currentUnreadCount) {
-      new Audio(NOTIFICATION_SOUND).play();
+      new Audio(NOTIFICATION_SOUND).play().catch(() => {
+        // The browser blocks sound until the user interacts with the page
+      });
     }
 
     setCurrentUnreadCount(unreadCount);

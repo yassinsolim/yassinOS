@@ -389,6 +389,41 @@ test.describe("has commands", () => {
   });
 });
 
+test.describe("parses commands", () => {
+  test("with extra spaces", async ({ page }) => {
+    await sendToTerminal({ page }, "cd  /System");
+    await terminalHasText({ page }, "/System>", 1, true);
+  });
+
+  test("with a pipe in quotes", async ({ page }) => {
+    await sendToTerminal({ page }, 'echo "left|right"');
+    await terminalHasText({ page }, "left|right", 2);
+  });
+
+  test("with a wildcard", async ({ page }) => {
+    await sendToTerminal({ page }, "touch first.log");
+    await sendToTerminal({ page }, "touch second.txt");
+    await sendToTerminal({ page }, "clear");
+    await sendToTerminal({ page }, "ls *irst*");
+    await terminalHasText({ page }, "0 first.log");
+    await terminalDoesNotHaveText({ page }, "second.txt");
+  });
+
+  test("which copy a file into a folder", async ({ page }) => {
+    await sendToTerminal({ page }, "md folder");
+    await sendToTerminal({ page }, `copy ${ROOT_PUBLIC_TEST_FILE} folder`);
+    await sendToTerminal({ page }, "cd folder");
+    await sendToTerminal({ page }, "clear");
+    await sendToTerminal({ page }, "ls");
+    await terminalHasText({ page }, ROOT_PUBLIC_TEST_FILE);
+  });
+
+  test("which print a false result", async ({ page }) => {
+    await sendToTerminal({ page }, "qjs 1 === 2");
+    await terminalHasText({ page }, "false");
+  });
+});
+
 test.describe("has tab completion", () => {
   test("can see file/folder list", async ({ page }) => {
     await sendTextToTerminal({ page }, "d");

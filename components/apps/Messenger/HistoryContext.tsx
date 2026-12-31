@@ -38,28 +38,35 @@ export const HistoryProvider = memo<FC>(({ children }) => {
   const [outgoingEvents, setOutgoingEvents] = useState<Event[]>([]);
   const [profiles, setProfiles] = useState<Profiles>({});
   const initialized = useRef(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!readFile || initialized.current) return;
 
     initialized.current = true;
 
-    readFile(SEEN_EVENT_IDS_PATH).then((eventIds) => {
-      if (eventIds) {
-        try {
-          setSeenEventIds(JSON.parse(eventIds.toString()) as string[]);
-        } catch {
-          // Ignore failure to read seen events
+    readFile(SEEN_EVENT_IDS_PATH)
+      .then((eventIds) => {
+        const savedEventIds = JSON.parse(eventIds.toString()) as string[];
+
+        if (Array.isArray(savedEventIds)) {
+          setSeenEventIds((currentSeenEventIds) => [
+            ...new Set([...currentSeenEventIds, ...savedEventIds]),
+          ]);
         }
-      }
-    });
+      })
+      .catch(() => {
+        // Ignore failure to read seen events
+      })
+      .finally(() => setLoaded(true));
   }, [readFile]);
 
   useEffect(() => {
-    if (!writeFile || !initialized.current) return;
+    // Saving before the saved ids are loaded would overwrite them
+    if (!writeFile || !loaded) return;
 
     writeFile(SEEN_EVENT_IDS_PATH, JSON.stringify(seenEventIds), true);
-  }, [seenEventIds, writeFile]);
+  }, [loaded, seenEventIds, writeFile]);
 
   return (
     <HistoryContext

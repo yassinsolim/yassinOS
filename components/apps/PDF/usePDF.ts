@@ -244,51 +244,56 @@ const usePDF = (
           containerRef.current.classList.remove("drop");
 
           if (window.pdfjsLib && !renderingRef.current) {
+            const controller = new AbortController();
+            const { signal } = controller;
+
+            abortControllerRef.current = controller;
             renderingRef.current = true;
             argument(id, "rendering", true);
 
             // eslint-disable-next-line no-param-reassign
             containerRef.current.scrollTop = 0;
 
-            const fileData = await readFile(url);
+            try {
+              const fileData = await readFile(url);
 
-            if (fileData.length === 0) throw new Error("File is empty");
+              if (signal.aborted) return;
+              if (fileData.length === 0) throw new Error("File is empty");
 
-            const loader = window.pdfjsLib.getDocument(fileData);
-            const doc = await loader.promise;
-            const { info } = await doc.getMetadata();
+              // Zooming renders the file again with a new worker
+              pdfWorker.current?.destroy();
 
-            pdfWorker.current = (
-              loader as unknown as { _worker: PDFWorker }
-            )._worker;
+              const loader = window.pdfjsLib.getDocument(fileData);
 
-            const { Title } = info as MetadataInfo;
+              // Set before loading, so closing the app also stops this worker
+              pdfWorker.current = (
+                loader as unknown as { _worker: PDFWorker }
+              )._worker;
 
-            argument(id, "subTitle", Title);
-            argument(id, "count", doc.numPages);
-            prependFileToTitle(Title || basename(url));
+              const doc = await loader.promise;
+              const { info } = await doc.getMetadata();
 
-            abortControllerRef.current = new AbortController();
+              if (signal.aborted) return;
 
-            for (let i = 0; i < doc.numPages; i += 1) {
-              if (
-                abortControllerRef.current.signal.aborted ||
-                url !== currentUrlRef.current
-              ) {
-                break;
+              const { Title } = info as MetadataInfo;
+
+              argument(id, "subTitle", Title);
+              argument(id, "count", doc.numPages);
+              prependFileToTitle(Title || basename(url));
+
+              for (let i = 0; i < doc.numPages; i += 1) {
+                // eslint-disable-next-line no-await-in-loop
+                const page = await renderPage(i + 1, doc);
+
+                if (signal.aborted) return;
+
+                setPages((currentPages) => [...currentPages, page]);
               }
+            } catch (error) {
+              // An aborted render fails because its worker was destroyed
+              if (signal.aborted) return;
 
-              // eslint-disable-next-line no-await-in-loop
-              const page = await renderPage(i + 1, doc);
-
-              if (
-                abortControllerRef.current.signal.aborted ||
-                url !== currentUrlRef.current
-              ) {
-                break;
-              }
-
-              setPages((currentPages) => [...currentPages, page]);
+              throw error;
             }
 
             argument(id, "rendering", false);

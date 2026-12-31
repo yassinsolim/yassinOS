@@ -44,7 +44,7 @@ const useMonaco = ({
         (model) => (model as Model)._associatedResource.path === uriName
       )
         ? createModelUri(modelUrl, instance + 1)
-        : monaco?.Uri.parse(uriName);
+        : monaco?.Uri.file(uriName);
     },
     [monaco?.Uri, monaco?.editor]
   );
@@ -77,7 +77,7 @@ const useMonaco = ({
   }, [monaco]);
 
   useEffect(() => {
-    editor?.onKeyDown(async (event) => {
+    const keyDownListener = editor?.onKeyDown(async (event) => {
       const { ctrlKey, code, keyCode } = event;
 
       if (ctrlKey && (code === "KeyS" || (keyCode as number) === 49)) {
@@ -92,6 +92,8 @@ const useMonaco = ({
         }
       }
     });
+
+    return () => keyDownListener?.dispose();
   }, [editor, prependFileToTitle, updateFolder, url, writeFile]);
 
   useEffect(() => {

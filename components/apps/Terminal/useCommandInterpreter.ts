@@ -1,4 +1,4 @@
-import { basename, dirname, extname, isAbsolute, join } from "path";
+import { basename, dirname, extname, join, resolve } from "path";
 import { type Terminal } from "xterm";
 import { useTheme } from "styled-components";
 import { useCallback, useEffect, useRef } from "react";
@@ -23,7 +23,9 @@ import {
   parseCommand,
   printColor,
   printTable,
+  splitPipes,
   unknownCommand,
+  wildcardToRegExp,
 } from "components/apps/Terminal/functions";
 import loadWapm from "components/apps/Terminal/loadWapm";
 import processGit from "components/apps/Terminal/processGit";
@@ -141,7 +143,7 @@ const useCommandInterpreter = (
         return ipfsFile;
       }
 
-      return isAbsolute(file) ? file : join(cd.current, file);
+      return resolve(cd.current, file);
     },
     [cd, createPath, updateFolder]
   );
@@ -175,7 +177,7 @@ const useCommandInterpreter = (
       print = localEcho?.print.bind(localEcho) || console.info,
       pipedCommand = ""
     ): Promise<string> => {
-      const pipeCommands = command.split("|");
+      const pipeCommands = splitPipes(command);
 
       if (!pipedCommand && pipeCommands.length > 1) {
         const output = [] as string[];
@@ -206,6 +208,7 @@ const useCommandInterpreter = (
         pipedCommand
       );
       const lcBaseCommand = baseCommand.toLowerCase();
+      const argsText = command.trimStart().slice(baseCommand.length + 1);
 
       try {
         // eslint-disable-next-line sonarjs/max-switch-cases
@@ -256,13 +259,16 @@ const useCommandInterpreter = (
               if (await exists(fullPath)) {
                 await checkNewPath(fullPath);
               } else {
-                const lcEntry = (await readdir(cd.current)).find(
-                  (entry) =>
-                    entry.toLowerCase() === basename(fullPath).toLowerCase()
-                );
+                const parentPath = dirname(fullPath);
+                const lcEntry = (await exists(parentPath))
+                  ? (await readdir(parentPath)).find(
+                      (entry) =>
+                        entry.toLowerCase() === basename(fullPath).toLowerCase()
+                    )
+                  : undefined;
 
                 if (lcEntry) {
-                  await checkNewPath(join(cd.current, lcEntry));
+                  await checkNewPath(join(parentPath, lcEntry));
                 } else {
                   printLn(PATH_NOT_FOUND);
                 }
@@ -319,7 +325,18 @@ const useCommandInterpreter = (
 
             if (await exists(fullSourcePath)) {
               if (destination) {
-                const fullDestinationPath = await getFullPath(destination);
+                let fullDestinationPath = await getFullPath(destination);
+
+                if (
+                  (await exists(fullDestinationPath)) &&
+                  (await lstat(fullDestinationPath)).isDirectory()
+                ) {
+                  fullDestinationPath = join(
+                    fullDestinationPath,
+                    basename(fullSourcePath)
+                  );
+                }
+
                 const dirName = dirname(fullDestinationPath);
 
                 updateFile(
@@ -377,6 +394,9 @@ const useCommandInterpreter = (
           case "dir":
           case "ls": {
             const [directory = ""] = commandArgs;
+            const pattern = directory.includes("*")
+              ? wildcardToRegExp(basename(directory))
+              : undefined;
             const listDir = async (dirPath: string): Promise<void> => {
               let totalSize = 0;
               let fileCount = 0;
@@ -396,13 +416,7 @@ const useCommandInterpreter = (
               });
               const entriesWithStats = await Promise.all(
                 entries
-                  .filter(
-                    (entry) =>
-                      (!directory.startsWith("*") ||
-                        entry.endsWith(directory.slice(1))) &&
-                      (!directory.endsWith("*") ||
-                        entry.startsWith(directory.slice(0, -1)))
-                  )
+                  .filter((entry) => !pattern || pattern.test(entry))
                   .map(async (entry) => {
                     const filePath = join(dirPath, entry);
                     const fileStats = await stat(filePath);
@@ -459,29 +473,23 @@ const useCommandInterpreter = (
               printLn(`\t\t${directoryCount} Dir(s)${await getFreeSpace()}`);
             };
 
-            if (
-              directory &&
-              !directory.startsWith("*") &&
-              !directory.endsWith("*")
-            ) {
-              const fullPath = await getFullPath(directory);
+            const fullPath = directory
+              ? await getFullPath(pattern ? dirname(directory) : directory)
+              : cd.current;
 
-              if (await exists(fullPath)) {
-                if ((await lstat(fullPath)).isDirectory()) {
-                  await listDir(fullPath);
-                } else {
-                  printLn(basename(fullPath));
-                }
+            if (await exists(fullPath)) {
+              if ((await lstat(fullPath)).isDirectory()) {
+                await listDir(fullPath);
               } else {
-                printLn("File Not Found");
+                printLn(basename(fullPath));
               }
             } else {
-              await listDir(cd.current);
+              printLn("File Not Found");
             }
             break;
           }
           case "echo":
-            printLn(command.slice(command.indexOf(" ") + 1));
+            printLn(argsText);
             break;
           case "exit":
           case "quit":
@@ -572,8 +580,8 @@ const useCommandInterpreter = (
             if (commandName && !showAliases) {
               const helpCommand = commands[commandName]
                 ? commandName
-                : Object.entries(aliases).find(
-                    ([, [baseCommandName]]) => baseCommandName === commandName
+                : Object.entries(aliases).find(([, names]) =>
+                    names.includes(commandName)
                   )?.[0];
 
               if (helpCommand && commands[helpCommand]) {
@@ -618,7 +626,7 @@ const useCommandInterpreter = (
 
               return (
                 octets.length === 4 &&
-                octets.map(Number).every((octet) => octet > 0 && octet < 256)
+                octets.map(Number).every((octet) => octet >= 0 && octet < 256)
               );
             };
 
@@ -634,10 +642,10 @@ const useCommandInterpreter = (
           case "kill":
           case "taskkill": {
             const [processId] = commandArgs;
-            const processName =
-              Number.isNaN(processId) || processesRef.current[processId]
-                ? processId
-                : Object.keys(processesRef.current)[Number(processId)];
+            const processName = processesRef.current[processId]
+              ? processId
+              : (Object.keys(processesRef.current)[Number(processId)] ??
+                processId);
 
             if (processesRef.current[processName]) {
               closeWithTransition(processName);
@@ -699,7 +707,7 @@ const useCommandInterpreter = (
                   basename(mountPoint)
                 );
               } catch (error) {
-                printLn(error);
+                printLn((error as Error).message);
               }
             } else if (isFileSystemMappingSupported()) {
               try {
@@ -913,7 +921,7 @@ const useCommandInterpreter = (
                 server = PRIMARY_NAME_SERVER[0]
               ): Promise<NsEntry[]> => {
                 const { Answer = [] } = (await (
-                  await fetch(`${server}?name=${domain}`, {
+                  await fetch(`${server}?name=${encodeURIComponent(domain)}`, {
                     headers: { Accept: "application/dns-json" },
                   })
                 ).json()) as NsResponse;
@@ -1013,13 +1021,12 @@ const useCommandInterpreter = (
                   await runPython(code.toString(), printLn);
                 }
               } else {
-                const [, code = "version"] = command.split(" ");
-
-                await runPython(code, printLn);
+                await runPython(argsText.trim() || "version", printLn);
               }
             }
             break;
           case "qjs":
+          case "eval":
           case "quickjs":
           case "node":
             {
@@ -1033,9 +1040,7 @@ const useCommandInterpreter = (
                   await runJs(code.toString(), printLn);
                 }
               } else {
-                const [, code] = command.split(" ");
-
-                await runJs(code, printLn);
+                await runJs(argsText.trim(), printLn);
               }
             }
             break;
@@ -1050,21 +1055,28 @@ const useCommandInterpreter = (
             );
             break;
           case "title":
-            changeTitle(id, command.slice(command.indexOf(" ") + 1));
+            if (argsText) changeTitle(id, argsText);
             break;
           case "touch": {
             const [file] = commandArgs;
 
             if (file) {
               const fullPath = await getFullPath(file);
-              const dirName = dirname(fullPath);
 
-              updateFile(
-                join(
-                  dirName,
-                  await createPath(basename(fullPath), dirName, Buffer.from(""))
-                )
-              );
+              if (!(await exists(fullPath))) {
+                const dirName = dirname(fullPath);
+
+                updateFile(
+                  join(
+                    dirName,
+                    await createPath(
+                      basename(fullPath),
+                      dirName,
+                      Buffer.from("")
+                    )
+                  )
+                );
+              }
             }
             break;
           }
@@ -1117,6 +1129,7 @@ const useCommandInterpreter = (
             break;
           }
           case "whoami":
+          case "logname":
             printLn(`${window.location.hostname}\\public`);
             break;
           case "wsl":
@@ -1177,6 +1190,12 @@ const useCommandInterpreter = (
                 if (openUrl) updateRecentFiles(openUrl, pid);
               } else {
                 const baseFileExists = await exists(baseCommand);
+                // The arguments are parsed again, so keep their quotes
+                const newArgs = commandArgs
+                  .map((arg) =>
+                    !pipedCommand && /[ |]/.test(arg) ? ` "${arg}"` : ` ${arg}`
+                  )
+                  .join("");
 
                 if (
                   baseFileExists ||
@@ -1194,11 +1213,7 @@ const useCommandInterpreter = (
                     }`;
 
                     await commandInterpreter(
-                      `${newCommand}${
-                        commandArgs.length > 0
-                          ? ` ${commandArgs.join(" ")}`
-                          : ""
-                      }`,
+                      `${newCommand}${newArgs}`,
                       printLn,
                       print,
                       pipedCommand
@@ -1235,11 +1250,7 @@ const useCommandInterpreter = (
                     const newCommand = `${SYSTEM_PATH}/${systemProgram}`;
 
                     await commandInterpreter(
-                      `${newCommand}${
-                        commandArgs.length > 0
-                          ? ` ${commandArgs.join(" ")}`
-                          : ""
-                      }`,
+                      `${newCommand}${newArgs}`,
                       printLn,
                       print,
                       pipedCommand?.replace(baseCommand, newCommand)
@@ -1256,7 +1267,11 @@ const useCommandInterpreter = (
       }
 
       if (localEcho) {
-        readdir(cd.current).then((files) => autoComplete(files, localEcho));
+        readdir(cd.current)
+          .then((files) => autoComplete(files, localEcho))
+          .catch(() => {
+            // Ignore failure to read the current directory
+          });
       }
 
       return cd.current;

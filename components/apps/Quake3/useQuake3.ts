@@ -55,7 +55,10 @@ const useQuake3 = ({
   const mountEmFs = useEmscriptenMount();
   const { size } = windowState || {};
   const focusCanvas = useCallback((focusedWindow: Window) => {
-    if (focusedWindow?.ioq3?.canvas) {
+    // The window is closed once its iframe is removed
+    if (focusedWindow.closed) return;
+
+    if (focusedWindow.ioq3?.canvas) {
       focusedWindow.ioq3.canvas.focus(PREVENT_SCROLL);
     } else {
       requestAnimationFrame(() => focusCanvas(focusedWindow));
@@ -81,7 +84,7 @@ const useQuake3 = ({
 
       loadFiles(libs, undefined, undefined, undefined, newContentWindow).then(
         () => {
-          if (!newContentWindow.ioq3) return;
+          if (newContentWindow.closed || !newContentWindow.ioq3) return;
 
           newContentWindow.ioq3.viewport = newContentWindow.document.body;
           newContentWindow.ioq3.elementPointerLock = true;
@@ -96,6 +99,8 @@ const useQuake3 = ({
           setLoading(false);
 
           const initCanvas = (): void => {
+            if (newContentWindow.closed) return;
+
             if (newContentWindow.ioq3?.canvas) {
               newContentWindow.ioq3.canvas.addEventListener(
                 "contextmenu",

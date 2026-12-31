@@ -110,7 +110,9 @@ const useTerminal = ({
         const textSelection = terminal.getSelection();
 
         if (textSelection) {
-          navigator.clipboard?.writeText(textSelection);
+          navigator.clipboard?.writeText(textSelection).catch(() => {
+            // Ignore failure to write clipboard
+          });
           terminal.clearSelection();
         } else {
           readClipboardToTerminal(newLocalEcho);
@@ -173,7 +175,11 @@ const useTerminal = ({
       terminal.focus();
       autoFit();
 
-      readdir(cd.current).then((files) => autoComplete(files, localEcho));
+      readdir(cd.current)
+        .then((files) => autoComplete(files, localEcho))
+        .catch(() => {
+          // Ignore failure to read the current directory
+        });
     }
   }, [
     autoFit,
