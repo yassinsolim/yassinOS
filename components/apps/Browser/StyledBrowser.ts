@@ -53,6 +53,11 @@ const StyledBrowser = styled.div<StyledBrowserProps>`
         }
       }
 
+      &:focus-visible {
+        outline: 2px solid rgb(168 199 250);
+        outline-offset: -2px;
+      }
+
       &:hover {
         background-color: rgb(103 103 103);
       }

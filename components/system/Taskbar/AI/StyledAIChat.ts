@@ -24,6 +24,11 @@ const StyledAIChat = styled(motion.section)<StyledAIChatProps>`
   right: 0;
   z-index: ${({ $zIndex }) => $zIndex};
 
+  button:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.highlight};
+    outline-offset: -2px;
+  }
+
   section {
     &::-webkit-scrollbar {
       width: 16px;
@@ -249,7 +254,7 @@ const StyledAIChat = styled(motion.section)<StyledAIChatProps>`
 
         &:hover {
           + .controls button {
-            visibility: visible;
+            opacity: 100%;
           }
         }
 
@@ -297,6 +302,10 @@ const StyledAIChat = styled(motion.section)<StyledAIChatProps>`
           border-radius: 10px;
           height: auto;
           max-width: 100%;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+          }
         }
 
         &:not(.generating) canvas {
@@ -425,15 +434,15 @@ const StyledAIChat = styled(motion.section)<StyledAIChatProps>`
 
         &.invisible {
           height: 13px;
-          opacity: 0%;
-          pointer-events: none;
+          visibility: hidden;
         }
 
         .control {
           background-color: transparent;
           border-radius: 5px;
           height: 32px;
-          visibility: hidden;
+          opacity: 0%;
+          pointer-events: none;
           width: 32px;
 
           &:hover {
@@ -463,9 +472,11 @@ const StyledAIChat = styled(motion.section)<StyledAIChatProps>`
         }
 
         &:hover,
+        &:has(:focus-visible),
         &.last {
           .control {
-            visibility: visible;
+            opacity: 100%;
+            pointer-events: inherit;
           }
         }
       }

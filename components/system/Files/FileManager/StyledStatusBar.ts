@@ -55,6 +55,11 @@ const StyledStatusBar = styled.footer`
         top: -1px;
       }
 
+      &:focus-visible {
+        outline: 2px solid ${({ theme }) => theme.colors.highlight};
+        outline-offset: -2px;
+      }
+
       &:hover {
         background-color: rgb(77 77 77);
         border: 1px solid rgb(99 99 99);

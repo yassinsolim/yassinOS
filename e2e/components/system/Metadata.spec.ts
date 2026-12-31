@@ -35,13 +35,13 @@ test.describe("has correct tags", () => {
       OG_TAGS.length
     );
 
-    OG_TAGS.forEach((tag) =>
-      expect(() =>
+    await Promise.all(
+      OG_TAGS.map((tag) =>
         expect(page.locator(`meta[property='og:${tag}']`)).toHaveAttribute(
           "content",
           /^.+$/
         )
-      ).toPass()
+      )
     );
   });
 });

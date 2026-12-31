@@ -39,6 +39,11 @@ const StyledNavigation = styled.nav`
       }
     }
 
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.highlight};
+      outline-offset: -2px;
+    }
+
     &:active {
       svg {
         color: rgb(54 116 178);

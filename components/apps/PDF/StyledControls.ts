@@ -58,6 +58,11 @@ const StyledControls = styled.nav`
       margin-left: 7px;
     }
 
+    &:focus-visible {
+      outline: 2px solid ${({ theme }) => theme.colors.highlight};
+      outline-offset: -2px;
+    }
+
     &:hover {
       background-color: rgb(66 70 73);
     }
