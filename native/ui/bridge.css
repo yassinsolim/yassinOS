@@ -42,8 +42,9 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-pre {
-  margin: 0;
+#detail {
+  font-family: monospace;
+  font-size: 13px;
   white-space: pre-wrap;
 }
 

@@ -94,7 +94,7 @@ const StyledContacts = styled(motion.ol)`
           }
 
           div:last-child {
-            color: #8b8d92;
+            color: #a3a6ab;
             cursor: pointer;
             padding-right: 10px;
           }

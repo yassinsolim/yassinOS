@@ -64,12 +64,24 @@
 }
 
 .picker {
+  background: #14110e;
+  color: #f4efe6;
   display: flex;
   flex-direction: column;
+  font-family: system-ui, sans-serif;
   gap: 18px;
   margin: 0 auto;
   max-width: 720px;
   padding: 48px 20px;
+}
+
+/* fills the page around the column, which scrolls with the document */
+.picker::before {
+  background: #14110e;
+  content: "";
+  inset: 0;
+  position: fixed;
+  z-index: -1;
 }
 
 .choices {
@@ -93,6 +105,11 @@
 .choice h2 {
   font-size: 16px;
   margin: 0;
+}
+
+.choice button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .picker h1 {
