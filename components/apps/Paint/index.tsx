@@ -70,14 +70,20 @@ const Paint: FC<ComponentProcessProps> = ({ id }) => {
   }, [prependFileToTitle]);
 
   useEffect(() => {
-    if (foregroundId !== id) {
-      iframeRef.current?.contentWindow?.addEventListener(
+    const { contentWindow } = iframeRef.current || {};
+    const focusWindow = (): void => setForegroundId(id);
+
+    // Listeners added before the page has loaded are lost with its old window
+    if (loaded && foregroundId !== id) {
+      contentWindow?.addEventListener(
         "click",
-        () => setForegroundId(id),
+        focusWindow,
         ONE_TIME_PASSIVE_EVENT
       );
     }
-  }, [foregroundId, id, setForegroundId]);
+
+    return () => contentWindow?.removeEventListener("click", focusWindow);
+  }, [foregroundId, id, loaded, setForegroundId]);
 
   useEffect(() => {
     const { contentWindow } = iframeRef.current || {};
@@ -145,8 +151,12 @@ const Paint: FC<ComponentProcessProps> = ({ id }) => {
   ]);
 
   useEffect(() => {
+    let isStale = false;
+
     if (jsPaintInstance && url) {
       readFile(url).then((buffer) => {
+        if (isStale) return;
+
         // eslint-disable-next-line prefer-destructuring
         const onunhandledrejection = jsPaintInstance.onunhandledrejection;
 
@@ -167,6 +177,10 @@ const Paint: FC<ComponentProcessProps> = ({ id }) => {
         prependFileToTitle(basename(url));
       });
     }
+
+    return () => {
+      isStale = true;
+    };
   }, [jsPaintInstance, prependFileToTitle, readFile, url]);
 
   return (

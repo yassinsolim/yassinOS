@@ -35,6 +35,7 @@ const useSelection = (
   const { height: h, width: w } = size;
   const animationRequestId = useRef(0);
   const sizeRef = useRef(size);
+  const isTrackingOutside = useRef(false);
   const onMouseMove: React.MouseEventHandler<HTMLElement> = ({
     clientX,
     clientY,
@@ -96,7 +97,7 @@ const useSelection = (
     const originalScrollHeight = containerRef.current?.scrollHeight || 0;
     const originalScrollWidth = containerRef.current?.scrollWidth || 0;
     const onMouseLeave = (): void => {
-      if (selection.isSelecting) {
+      if (selection.isSelecting && !isTrackingOutside.current) {
         const externalMouseMove = (event: MouseEvent): void => {
           onMouseMove(event as unknown as React.MouseEvent<HTMLElement>);
 
@@ -117,11 +118,13 @@ const useSelection = (
           );
         };
 
+        isTrackingOutside.current = true;
         window.addEventListener("mousemove", externalMouseMove);
         window.addEventListener(
           "mouseup",
           () => {
             resetSelection();
+            isTrackingOutside.current = false;
             window.removeEventListener("mousemove", externalMouseMove);
           },
           ONE_TIME_PASSIVE_EVENT

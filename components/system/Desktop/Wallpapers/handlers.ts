@@ -39,10 +39,18 @@ const isResourceOk = async (url: string): Promise<boolean> => {
 
 export const wallpaperHandler: Record<string, WallpaperHandler> = {
   APOD: async ({ isAlt }) => {
-    const response = await jsonFetch(
-      `${API_URL.APOD}?${isAlt ? "count=1&" : ""}api_key=DEMO_KEY`
-    );
-    const { hdurl, url } = (isAlt ? response[0] : response) as ApodResponse;
+    let hdurl: ApodResponse["hdurl"] = "";
+    let url: ApodResponse["url"] = "";
+
+    try {
+      const response = await jsonFetch(
+        `${API_URL.APOD}?${isAlt ? "count=1&" : ""}api_key=DEMO_KEY`
+      );
+
+      ({ hdurl, url } = (isAlt ? response[0] : response) as ApodResponse);
+    } catch {
+      // Ignore failure to get wallpaper
+    }
 
     let wallpaperUrl = "";
     let fallbackBackground = "";

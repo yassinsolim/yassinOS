@@ -22,18 +22,13 @@ declare global {
   }
 }
 
+// Reflect reports failure instead of throwing, e.g. for the non-configurable
+// globals created by `var`, so one stuck global can't keep the rest around
 export const cleanUpGlobals = (globals: string[]): void =>
   globals.forEach((globalKey) => {
-    const resetKey = (): void => {
-      Object.assign(window, { [globalKey]: undefined });
-    };
-
     if (globalKey in window) {
-      try {
-        delete (window as never)[globalKey];
-      } finally {
-        resetKey();
-      }
+      Reflect.deleteProperty(window, globalKey);
+      Reflect.set(window, globalKey, undefined);
     }
   });
 
