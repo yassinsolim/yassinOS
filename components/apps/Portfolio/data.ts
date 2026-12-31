@@ -31,6 +31,7 @@ export const projects = [
       "A Nintendo Switch port of Advanced Warfare is in progress.",
     ],
     name: "Call of Duty: Android ports",
+    reel: "cod-ports",
     repo: "https://github.com/yassinsolim/mw3-recomp",
     summary:
       "Four Xbox 360 Call of Duty games running natively on Android, made by static recompilation.",
@@ -51,6 +52,7 @@ export const projects = [
       "Shipped a 6,291-parameter upscaler into a zero-readback WebGPU pipeline at 6.3 ms p50, timed with GPU timestamp queries. A 10-minute 720p60 run held 59.6 fps with 0.88% frame loss, and a runtime controller falls back to a simpler scaler under load and recovers on its own.",
     ],
     name: "AetherVSR",
+    reel: "aethervsr",
     repo: "https://github.com/yassinsolim/AetherVSR",
     summary:
       "Local GPU video super-resolution with a WebGPU desktop player and a native Metal path in progress.",
@@ -86,6 +88,7 @@ export const projects = [
       "Extension updates only run after signature, pinned-commit, SHA-256, and integrity checks, falling back to the last verified build, and a cron-scheduled API probe has to pass before any deploy goes out.",
     ],
     name: "soundalike",
+    reel: "soundalike",
     repo: "https://github.com/yassinsolim/soundalike",
     site: "https://soundalike.yassin.app",
     summary:
@@ -108,6 +111,7 @@ export const projects = [
       "Strict TypeScript pnpm/Turbo monorepo with shared Zod contracts and generated OpenAPI 3.1, a Fastify API, a 17-variant route regression matrix, simulator journeys in CI, and TestFlight builds from hosted macOS runners.",
     ],
     name: "NavOSS",
+    reel: "navoss",
     repo: "https://github.com/yassinsolim/NavOSS",
     site: "https://navoss.yassin.app",
     summary:
@@ -131,6 +135,7 @@ export const projects = [
       "Fill-only by design: every field is reviewed and Save stays manual. Handles Mitchell's asynchronous selectors like VIN decode, paint codes, and insurance carriers, and is currently in private beta.",
     ],
     name: "Bowstack",
+    reel: "bowstack",
     site: "https://bowstack.ca",
     summary:
       "Chrome extension that turns insurer claim PDFs into Mitchell Connect drafts for collision shops.",
@@ -153,6 +158,7 @@ export const projects = [
       "Built in TypeScript and Three.js and embedded into the 3D personal site.",
     ],
     name: "Nordschleife Racer",
+    reel: "yassin-app",
     repo: "https://github.com/yassinsolim/nordschleife-racer",
     site: "https://yassin.app",
     summary:
@@ -174,6 +180,7 @@ export const projects = [
       "Real-time multiplayer over Supabase Realtime, with a host player's client running bots and hit detection, plus a run timer and online leaderboard.",
     ],
     name: "WebStrafe",
+    reel: "webstrafe",
     repo: "https://github.com/yassinsolim/WebStrafe",
     site: "https://strafe.yassin.app",
     summary:
@@ -215,6 +222,7 @@ export const projects = [
       "Wrote the arm's real-time motion control in embedded C/C++ on Arduino (1 kHz PID with anti-windup, encoder interrupts, filtered sensor input) and co-developed wireless teleoperation over Arduino UNO R4 WiFi boards with rate-limited servo commands.",
     ],
     name: "Waybionic",
+    reel: "waybionic",
     repo: "https://github.com/Waybionic/waybionic_ground_station",
     site: "https://waybionic.com",
     summary:

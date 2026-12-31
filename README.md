@@ -128,6 +128,10 @@ The room kit lives in `public/embed/` and is served with `Access-Control-Allow-O
 - `room-span.webp`: the wallpaper across all three screens, 3 px per mm. Same script.
 - `poster-main.webp`: M1 with nothing open, for the parent to show until `ready`. `node scripts/embedPoster.js <url>` against `yarn dev` or a production build.
 
+### Project videos
+
+The Portfolio app's silent project videos live in `public/showcase/`, three files each: `<reel>-av1.mp4`, `<reel>-h264.mp4` for browsers without AV1, and `<reel>-poster.webp`. A project shows one when its entry in `components/apps/Portfolio/data.ts` has a `reel`. They stay out of the desktop's file system and search index.
+
 ---
 
 ## Credits

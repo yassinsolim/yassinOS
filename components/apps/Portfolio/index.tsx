@@ -7,6 +7,7 @@ import {
   useState,
   type FC,
 } from "react";
+import ProjectReel from "components/apps/Portfolio/ProjectReel";
 import StyledPortfolio from "components/apps/Portfolio/StyledPortfolio";
 import usePortfolio from "components/apps/Portfolio/usePortfolio";
 import {
@@ -57,7 +58,10 @@ const Points: FC<{ items: string[] }> = ({ items }) => (
 );
 
 const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
-  const { open } = useProcesses();
+  const {
+    open,
+    processes: { [id]: process },
+  } = useProcesses();
   const scrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const jumping = useRef(false);
@@ -67,6 +71,7 @@ const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
   const [openProjects, setOpenProjects] = useState<
     Partial<Record<string, boolean>>
   >({});
+  const [watchingReel, setWatchingReel] = useState(false);
   const allOpen = projects.every(({ name }) => openProjects[name]);
   const sectionRef = useMemo(
     () =>
@@ -301,6 +306,7 @@ const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
                     timeline,
                     summary,
                     highlights,
+                    reel,
                     repo,
                     site,
                     tech,
@@ -309,6 +315,14 @@ const Portfolio: FC<ComponentProcessProps> = ({ id }) => {
 
                     return (
                       <article key={name} className="card">
+                        {reel && (
+                          <ProjectReel
+                            name={name}
+                            onWatchingChange={setWatchingReel}
+                            paused={watchingReel || Boolean(process?.minimized)}
+                            reel={reel}
+                          />
+                        )}
                         <header className="card-head">
                           <h3>{name}</h3>
                           <span className="date">{timeline}</span>
