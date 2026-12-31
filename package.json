@@ -2,7 +2,6 @@
   "name": "yassinos",
   "version": "2.0.0",
   "description": "Desktop environment in the browser",
-  "homepage": "https://os.yassin.app",
   "author": {
     "name": "Yassin Soliman",
     "url": "https://yassin.app"
@@ -15,7 +14,7 @@
     "build": "yarn build:prebuild && next build",
     "build:bundle-analyzer": "yarn build",
     "build:fs:private": "node scripts/fs2json.js --out public/.index/fs.private.9p.json ./public/private",
-    "build:fs:public": "node scripts/fs2json.js --exclude .index,embed,private,serve.json,showcase --out public/.index/fs.9p.json ./public",
+    "build:fs:public": "node scripts/fs2json.js --exclude .index,embed,private,serve.json --out public/.index/fs.9p.json ./public",
     "build:minify": "node scripts/minifyHtml.js && node scripts/minifyJs.js",
     "build:prebuild": "node scripts/robots.js && node scripts/rssBuilder.js && node scripts/searchIndex.js && node scripts/preloadIcons.js && node scripts/cacheShortcuts.js && yarn build:fs:public",
     "docker:build": "docker build -t daedalos .",
@@ -63,7 +62,7 @@
     "gif.js": "^0.2.0",
     "idb": "^8.0.3",
     "ini": "^5.0.0",
-    "isomorphic-git": "^1.34.0",
+    "isomorphic-git": "^1.38.8",
     "libheif-js": "^1.19.8",
     "mediainfo.js": "0.3.6",
     "minimist": "^1.2.8",
