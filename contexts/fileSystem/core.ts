@@ -213,8 +213,8 @@ export const getMountUrl = (
   if (mntMap[url] || MOUNTABLE_EXTENSIONS.has(extname(url))) return url;
 
   return Object.keys(mntMap)
-    .filter((mountedUrl) => mountedUrl !== "/")
-    .find(
-      (mountedUrl) => url === mountedUrl || url.startsWith(`${mountedUrl}/`)
-    );
+    .filter(
+      (mountedUrl) => mountedUrl !== "/" && url.startsWith(`${mountedUrl}/`)
+    )
+    .sort((a, b) => b.length - a.length)[0];
 };

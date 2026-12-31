@@ -19,9 +19,10 @@ globalThis.addEventListener(
     } else if (!(data instanceof DOMRect)) {
       const { canvas, config } = data as OffscreenRenderProps;
 
-      runStableDiffusion(config as StableDiffusionConfig, canvas, true).then(
-        () => globalThis.tvmjsGlobalEnv.logger("", "")
-      );
+      runStableDiffusion(config as StableDiffusionConfig, canvas, true)
+        .catch((error) => console.error("Failed to generate image.", error))
+        // An empty status enables the Generate button again
+        .finally(() => globalThis.tvmjsGlobalEnv.logger("", ""));
     }
   },
   { passive: true }

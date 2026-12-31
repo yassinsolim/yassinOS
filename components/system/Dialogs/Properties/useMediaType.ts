@@ -43,17 +43,22 @@ const maybeConvertValue = (key: string, value: number): string | number => {
 };
 
 const convertToMetaData = (mediaTypeData?: Media): MetaData =>
-  mediaTypeData?.track?.reduce(
-    (data, track) => ({
+  mediaTypeData?.track?.reduce((data, track) => {
+    const type = track["@type"];
+    // Videos often have several audio or subtitle tracks
+    const number = Object.keys(data).filter(
+      (name) => name === type || name.startsWith(`${type} #`)
+    ).length;
+
+    return {
       ...data,
-      [track["@type"]]: Object.fromEntries(
+      [number ? `${type} #${number + 1}` : type]: Object.fromEntries(
         [...Object.entries(track), ...Object.entries(track.extra || {})]
           .filter(([key]) => !FILTER_KEYS.has(key))
           .map(([key, value]) => [key, maybeConvertValue(key, value as number)])
       ),
-    }),
-    {}
-  ) || {};
+    };
+  }, {} as MetaData) || {};
 
 const useMediaType = (
   fileData: Buffer | undefined,

@@ -6,24 +6,31 @@ type EmscriptenMounter = (FS?: EmscriptenFS, fsName?: string) => Promise<void>;
 
 const useEmscriptenMount = (): EmscriptenMounter => {
   const { mountEmscriptenFs, unMapFs, updateFolder } = useFileSystem();
+  const mounted = useRef(false);
   const mountName = useRef("");
-
-  useEffect(
-    () => () => {
-      if (mountName.current) {
-        const unMountPath = mountName.current;
-
-        mountName.current = "";
-
-        unMapFs(unMountPath, true)
-          .then(() => updateFolder("/", undefined, unMountPath))
-          .catch(() => {
-            // Ignore error during unmounting
-          });
-      }
+  const unMount = useCallback(
+    (name: string): void => {
+      unMapFs(name, true)
+        .then(() => updateFolder("/", undefined, name))
+        .catch(() => {
+          // Ignore error during unmounting
+        });
     },
     [unMapFs, updateFolder]
   );
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+
+      if (mountName.current) {
+        unMount(mountName.current);
+        mountName.current = "";
+      }
+    };
+  }, [unMount]);
 
   return useCallback(
     async (FS?: EmscriptenFS, fsName?: string): Promise<void> => {
@@ -37,12 +44,15 @@ const useEmscriptenMount = (): EmscriptenMounter => {
         // Ignore error during mounting
       }
 
-      if (name) {
+      if (name && mounted.current) {
         updateFolder("/", name);
         mountName.current = name;
+      } else if (name) {
+        // The app was closed while its file system was still mounting
+        unMount(name);
       }
     },
-    [mountEmscriptenFs, updateFolder]
+    [mountEmscriptenFs, unMount, updateFolder]
   );
 };
 

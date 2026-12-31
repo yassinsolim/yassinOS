@@ -42,8 +42,13 @@ if (request && cancel) {
         return;
       }
 
-      // Under the cap: wait for a later frame
-      if (minInterval && time - lastFrame < minInterval - 1) {
+      // Under the cap: wait for a later frame. Callbacks of the same frame get
+      // the same time, so all of them run or none.
+      if (
+        minInterval &&
+        time !== lastFrame &&
+        time - lastFrame < minInterval - 1
+      ) {
         live.set(id, request(run));
 
         return;

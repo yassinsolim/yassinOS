@@ -41,20 +41,18 @@ const SearchBar: FCWithRef<HTMLInputElement, SearchBarProps> = ({
   const { updateRecentFiles } = useSession();
 
   useEffect(() => {
+    let canceled = false;
+
     if (searchBarRef?.current && hasUsedSearch.current) {
-      const searchText = searchBarRef.current.value;
+      const folderUrl = url.endsWith("/") ? url : `${url}/`;
       const getItems = (): Promise<MenuItem[]> =>
         Promise.all(
           [
-            ...results.filter(({ ref: path }) => path.startsWith(url)),
-            ...results.filter(({ ref: path }) => !path.startsWith(url)),
+            ...results.filter(({ ref: path }) => path.startsWith(folderUrl)),
+            ...results.filter(({ ref: path }) => !path.startsWith(folderUrl)),
           ]
             .slice(0, MAX_ENTRIES - 1)
             .map(async ({ ref: path }) => {
-              if (searchText !== searchBarRef.current?.value) {
-                throw new Error("Search term changed");
-              }
-
               const {
                 icon,
                 url: infoUrl,
@@ -82,6 +80,8 @@ const SearchBar: FCWithRef<HTMLInputElement, SearchBarProps> = ({
 
       getItems()
         .then((items) => {
+          if (canceled) return;
+
           if (items.length === 0) {
             contextMenu?.(() => []).onContextMenuCapture();
           } else if (searchBarRef.current?.value) {
@@ -100,6 +100,10 @@ const SearchBar: FCWithRef<HTMLInputElement, SearchBarProps> = ({
           // Ignore failure to complete search
         });
     }
+
+    return () => {
+      canceled = true;
+    };
   }, [contextMenu, fs, open, results, searchBarRef, updateRecentFiles, url]);
 
   useEffect(() => {

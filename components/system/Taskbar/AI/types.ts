@@ -1,7 +1,12 @@
 /// <reference types="dom-chromium-ai" />
 
 import { type ChatCompletionMessageParam } from "@mlc-ai/web-llm";
-import { type MarkedOptions } from "components/apps/Marked/useMarked";
+
+export type MarkedToken = {
+  href?: string;
+  text: string;
+  type: string;
+};
 
 declare global {
   /* eslint-disable vars-on-top, no-var  */
@@ -10,7 +15,10 @@ declare global {
     summarizer: AISummarizerFactory;
   };
   var marked: {
-    parse: (markdownString: string, options: MarkedOptions) => string;
+    parse: (
+      markdownString: string,
+      options: { walkTokens: (token: MarkedToken) => void }
+    ) => string;
   };
   /* eslint-enable vars-on-top, no-var */
   interface Window {

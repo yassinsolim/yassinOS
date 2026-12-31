@@ -29,6 +29,7 @@ const FileExplorer: FC<ComponentProcessProps> = ({ id }) => {
   const [currentUrl, setCurrentUrl] = useState(url);
   const addressBarRef = useRef<HTMLInputElement | null>(null);
   const searchBarRef = useRef<HTMLInputElement | null>(null);
+  const urlRef = useRef(url);
   const directoryName = basename(url);
   const mountUrl = getMountUrl(url, rootFs?.mntMap || {});
   const onKeyDown = useCallback((event: KeyboardEvent): void => {
@@ -61,6 +62,8 @@ const FileExplorer: FC<ComponentProcessProps> = ({ id }) => {
   }, []);
 
   useEffect(() => {
+    urlRef.current = url;
+
     if (url) {
       title(id, directoryName || ROOT_NAME);
 
@@ -83,7 +86,10 @@ const FileExplorer: FC<ComponentProcessProps> = ({ id }) => {
             `/System/Icons/${directoryName ? "folder" : "pc"}.webp`
           );
           getIconFromIni(fs, url).then((iconFile) => {
-            if (iconFile) setProcessIcon(id, iconFile);
+            // Ignore the icon if another folder was opened in the meantime
+            if (iconFile && urlRef.current === url) {
+              setProcessIcon(id, iconFile);
+            }
           });
         }
 

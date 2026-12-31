@@ -9,6 +9,7 @@ import {
   runStableDiffusion,
   libs as StableDiffusionLibs,
 } from "components/system/Desktop/Wallpapers/StableDiffusion";
+import { renderSafeMarkdown } from "components/system/Taskbar/AI/markdown";
 import {
   type WorkerMessage,
   type ConvoStyles,
@@ -16,10 +17,7 @@ import {
 } from "components/system/Taskbar/AI/types";
 import { isAvailable } from "hooks/useWindowAI";
 
-const MARKED_LIBS = [
-  "/Program Files/Marked/marked.min.js",
-  "/Program Files/Marked/purify.min.js",
-];
+const MARKED_LIBS = ["/Program Files/Marked/marked.min.js"];
 
 const CONVO_STYLE_TEMPS: Record<
   ConvoStyles,
@@ -51,7 +49,7 @@ const SYSTEM_PROMPT: ChatCompletionMessageParam = {
   role: "system",
 };
 
-const abortController = new AbortController();
+let abortController = new AbortController();
 let cancel = false;
 let responding = false;
 
@@ -74,27 +72,31 @@ globalThis.addEventListener(
         abortController.abort();
       }
     } else if (data.id && data.text && data.style) {
-      responding = true;
+      const isNewSession = sessionId !== data.id;
 
-      if (sessionId !== data.id) {
+      responding = true;
+      abortController = new AbortController();
+
+      if (isNewSession) {
         sessionId = data.id;
 
-        if (data.hasWindowAI) {
-          prompts = [];
-          summarizer?.destroy();
-          (session as AILanguageModel)?.destroy();
-
-          const config: AILanguageModelCreateOptionsWithSystemPrompt = {
-            ...CONVO_STYLE_TEMPS[data.style],
-            signal: abortController.signal,
-            systemPrompt: SYSTEM_PROMPT.content,
-          };
-
-          session = await globalThis.ai.languageModel.create(config);
-        } else {
+        try {
           prompts = [];
 
-          if (!engine) {
+          if (data.hasWindowAI) {
+            summarizer?.destroy();
+            session?.destroy();
+            summarizer = undefined;
+            session = undefined;
+
+            const config: AILanguageModelCreateOptionsWithSystemPrompt = {
+              ...CONVO_STYLE_TEMPS[data.style],
+              signal: abortController.signal,
+              systemPrompt: SYSTEM_PROMPT.content,
+            };
+
+            session = await globalThis.ai.languageModel.create(config);
+          } else if (!engine) {
             const { CreateMLCEngine } = await import("@mlc-ai/web-llm");
 
             if (!cancel) {
@@ -104,6 +106,9 @@ globalThis.addEventListener(
               });
             }
           }
+        } catch (error) {
+          console.error("Failed to create text session.", error);
+          sessionId = 0;
         }
       }
 
@@ -113,7 +118,8 @@ globalThis.addEventListener(
         | AsyncIterable<ChatCompletionChunk> = "";
       let retry = 0;
       const rebuildSession = async (customResponse?: string): Promise<void> => {
-        (session as AILanguageModel)?.destroy();
+        session?.destroy();
+        session = undefined;
         const streamId = 0;
 
         prompts.push(
@@ -133,7 +139,12 @@ globalThis.addEventListener(
           ],
         };
 
-        session = await globalThis.ai.languageModel.create(config);
+        try {
+          session = await globalThis.ai.languageModel.create(config);
+        } catch (error) {
+          console.error("Failed to rebuild text session.", error);
+          sessionId = 0;
+        }
       };
 
       try {
@@ -173,7 +184,7 @@ globalThis.addEventListener(
           globalThis.tvmjsGlobalEnv.logger("", "");
 
           if (data.hasWindowAI) {
-            rebuildSession(
+            await rebuildSession(
               "I'll try to create that using Stable Diffusion 1.5."
             );
           }
@@ -196,7 +207,8 @@ globalThis.addEventListener(
                     data.summarizeText,
                     aiOptions
                   );
-                  rebuildSession();
+                  // eslint-disable-next-line no-await-in-loop
+                  await rebuildSession();
                 } else if (aiAssistant) {
                   response = data.streamId
                     ? aiAssistant.promptStreaming(data.text, aiOptions)
@@ -204,19 +216,22 @@ globalThis.addEventListener(
                       (await aiAssistant.prompt(data.text, aiOptions)) || "";
                 }
               } else {
-                prompts.push({
+                const userPrompt: Prompt = {
                   content: data.summarizeText
                     ? `Summarize:\n\n${data.summarizeText}`
                     : data.text,
                   role: "user",
                   streamId: data.streamId,
-                });
+                };
 
                 const stream = Boolean(data.streamId);
                 // eslint-disable-next-line no-await-in-loop
                 const completions = await engine.chat.completions.create({
                   logprobs: true,
-                  messages: prompts as ChatCompletionMessageParam[],
+                  messages: [
+                    ...prompts,
+                    userPrompt,
+                  ] as ChatCompletionMessageParam[],
                   stream,
                   stream_options: { include_usage: false },
                   temperature: CONVO_STYLE_TEMPS[data.style].temperature,
@@ -228,16 +243,22 @@ globalThis.addEventListener(
                   ? (completions as AsyncIterable<ChatCompletionChunk>)
                   : (completions as ChatCompletion).choices[0].message
                       .content || "";
+
+                if (response) prompts.push(userPrompt);
               }
             } catch (error) {
               console.error("Failed to get prompt response.", error);
             }
           }
 
-          if (!response) console.error("Failed retires to create response.");
+          if (!response && !cancel) {
+            console.error("Failed retries to create response.");
+            // An empty response tells the chat to suggest a new topic
+            globalThis.postMessage({ formattedResponse: "", response: "" });
+          }
         }
       } catch (error) {
-        console.error("Failed to create text session.", error);
+        console.error("Failed to respond.", error);
       }
 
       if (!cancel) {
@@ -249,10 +270,7 @@ globalThis.addEventListener(
 
           const sendMessage = (message: string, streamId?: number): void => {
             globalThis.postMessage({
-              formattedResponse: globalThis.marked.parse(message, {
-                headerIds: false,
-                mangle: false,
-              }),
+              formattedResponse: renderSafeMarkdown(message),
               response: message,
               streamId,
             });
@@ -311,6 +329,9 @@ globalThis.addEventListener(
       responding = false;
 
       if (cancel) {
+        // The aborted signal also ends the session which was created with it
+        if (isNewSession) sessionId = 0;
+
         cancel = false;
         globalThis.postMessage("canceled");
       }

@@ -30,21 +30,26 @@ const getNtpResponse = async (): Promise<NTPResponse> => {
 let msAheadBy: number;
 
 const pollNtpTime = async (): Promise<void> => {
-  const requestStartTime = Date.now();
-  const {
-    backoff = DEFAULT_BACKOFF_SECONDS,
-    now = 0,
-    optout = false,
-  } = await getNtpResponse();
+  let nextPollSeconds = DEFAULT_BACKOFF_SECONDS;
 
-  if (now) {
-    msAheadBy = requestStartTime - Math.ceil(now * MILLISECONDS_IN_SECOND);
+  try {
+    const requestStartTime = Date.now();
+    const {
+      backoff = DEFAULT_BACKOFF_SECONDS,
+      now = 0,
+      optout = false,
+    } = await getNtpResponse();
+
+    if (now) {
+      msAheadBy = requestStartTime - Math.ceil(now * MILLISECONDS_IN_SECOND);
+    }
+
+    nextPollSeconds = optout ? HOUR_IN_SECONDS : backoff;
+  } catch {
+    // Keep the current offset and try again later
   }
 
-  setTimeout(
-    pollNtpTime,
-    (optout ? HOUR_IN_SECONDS : backoff) * MILLISECONDS_IN_SECOND
-  );
+  setTimeout(pollNtpTime, nextPollSeconds * MILLISECONDS_IN_SECOND);
 };
 
 export const getNtpAdjustedTime = (): Date => {
