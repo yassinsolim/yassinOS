@@ -1,5 +1,6 @@
 import {
   parseCommand,
+  printColor,
   splitPipes,
   wildcardToRegExp,
 } from "components/apps/Terminal/functions";
@@ -53,4 +54,24 @@ describe("matches wildcards", () => {
   test.each(wildcardCases)("%p with %p is %p", (pattern, name, result) =>
     expect(wildcardToRegExp(pattern).test(name)).toBe(result)
   );
+});
+
+describe("printColor", () => {
+  test("known indices print their background and foreground rgb", () => {
+    expect(printColor(0)).toBe(
+      "\u001B[48;2;12;12;12m\u001B[38;2;12;12;12m|||\u001B[48;2;12;12;12m\u001B[38;2;204;204;204m\u001B[0m"
+    );
+  });
+
+  test("an unknown index falls back to white instead of crashing", () => {
+    expect(printColor("Z")).toBe(
+      "\u001B[48;2;204;204;204m\u001B[38;2;204;204;204m|||\u001B[48;2;12;12;12m\u001B[38;2;204;204;204m\u001B[0m"
+    );
+  });
+
+  test("colorOutput overrides the default text colors", () => {
+    expect(printColor("A", ["x"])).toBe(
+      "\u001B[48;2;22;198;12m\u001B[38;2;22;198;12m|||x\u001B[0m"
+    );
+  });
 });

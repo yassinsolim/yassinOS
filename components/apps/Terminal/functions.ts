@@ -300,15 +300,19 @@ export const getUptime = (isShort = false): string => {
 export const printColor = (
   colorIndex: number | string,
   colorOutput?: string[]
-): string =>
-  `${rgbAnsi(...colorAttributes[colorIndex].rgb, true)}${rgbAnsi(
-    ...colorAttributes[colorIndex].rgb
-  )}|||${
+): string => {
+  const fallbackRgb = colorAttributes[7].rgb;
+  const rgb =
+    colorAttributes[colorIndex as keyof typeof colorAttributes]?.rgb ||
+    fallbackRgb;
+
+  return `${rgbAnsi(...rgb, true)}${rgbAnsi(...rgb)}|||${
     colorOutput?.join("") ||
     `${rgbAnsi(...colorAttributes[0].rgb, true)}${rgbAnsi(
       ...colorAttributes[7].rgb
     )}`
   }\u001B[0m`;
+};
 
 export const clearAnsiBackground = (text: string): string =>
   text.replace(/;48;2;/g, ";48;0;").replace(/;48;5;/g, ";48;0;");
