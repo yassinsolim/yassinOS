@@ -13,6 +13,9 @@ const eruda = {
   show: jest.fn(),
 };
 
+jest.mock("contexts/process", () => ({
+  useProcesses: () => ({ processes }),
+}));
 jest.mock("utils/functions", () => ({
   ...jest.requireActual<object>("utils/functions"),
   loadFiles: () => Promise.resolve(),
@@ -44,7 +47,6 @@ describe("useEruda", () => {
     jest.clearAllMocks();
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     window.eruda = eruda as unknown as typeof window.eruda;
-    window.erudaMonitor = undefined;
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -72,13 +74,11 @@ describe("useEruda", () => {
     Object.defineProperty(window, "innerWidth", { value: 800 });
     await act(async () => root.render(<App url="" />));
 
-    const [, { tool }] = eruda.init.mock.calls[0] as [
-      unknown,
-      { tool: string[] },
-    ];
-
-    expect(tool).toContain("resources");
-    expect(tool).toContain("sources");
+    expect(eruda.init).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tool: ["console", "elements", "network", "resources", "sources"],
+      })
+    );
   });
 
   test("shows the current file", async () => {
