@@ -73,6 +73,8 @@ export const openProcess =
       );
 
       if (currentPid) {
+        currentProcesses[currentPid]?.componentWindow?.focus(PREVENT_SCROLL);
+
         return setProcessSettings(currentPid, { url })(currentProcesses);
       }
     }
