@@ -18,8 +18,12 @@ export const help = (
   if (aliasList) {
     printLn("\r\nAliases:\r\n");
     Object.entries(aliasList).forEach(([baseCommand, aliasCommands]) => {
+      const description = commandList[baseCommand];
+
+      if (!description) return;
+
       aliasCommands.forEach((aliasCommand) => {
-        printLn(`${aliasCommand.padEnd(14)} ${commandList[baseCommand]}`);
+        printLn(`${aliasCommand.padEnd(14)} ${description}`);
       });
     });
   }
